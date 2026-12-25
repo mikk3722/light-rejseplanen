@@ -1,0 +1,102 @@
+package io.github.mikk3722.rejser
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import com.thelightphone.sdk.ui.LightBarButton
+import com.thelightphone.sdk.ui.LightBottomBar
+import com.thelightphone.sdk.ui.LightBottomBarItem
+import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightScrollView
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
+import com.thelightphone.sdk.ui.LightTheme
+import com.thelightphone.sdk.ui.LightThemeController
+import com.thelightphone.sdk.ui.LightThemeTokens
+import com.thelightphone.sdk.ui.LightTopBar
+import com.thelightphone.sdk.ui.LightTopBarButton
+import com.thelightphone.sdk.ui.LightTopBarCenter
+import com.thelightphone.sdk.ui.gridUnitsAsDp
+import com.thelightphone.sdk.ui.lightClickable
+
+/** The state of a list that is fetched from Rejseplan. */
+sealed interface Load<out T> {
+    data object Idle : Load<Nothing>
+    data object Busy : Load<Nothing>
+    data class Failed(val message: String) : Load<Nothing>
+    data class Done<T>(val value: T) : Load<T>
+}
+
+@Composable
+fun ToolPage(
+    title: String,
+    onBack: (() -> Unit)?,
+    rightButton: LightTopBarButton? = null,
+    bottomItems: List<LightBottomBarItem?> = emptyList(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val themeColors by LightThemeController.colors.collectAsState()
+    LightTheme(colors = themeColors) {
+        Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
+            LightTopBar(
+                leftButton = onBack?.let {
+                    LightBarButton.LightIcon(LightIcons.BACK, onClick = it, contentDescription = "Tilbage")
+                },
+                center = LightTopBarCenter.Text(title),
+                rightButton = rightButton,
+                modifier = Modifier.padding(bottom = 0.5f.gridUnitsAsDp()),
+            )
+            Column(Modifier.weight(1f).fillMaxWidth(), content = content)
+            if (bottomItems.isNotEmpty()) LightBottomBar(items = bottomItems)
+        }
+    }
+}
+
+@Composable
+fun ColumnScope.ScrollList(content: @Composable ColumnScope.() -> Unit) {
+    LightScrollView(
+        modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 1f.gridUnitsAsDp()),
+        content = content,
+    )
+}
+
+@Composable
+fun ColumnScope.Message(text: String) {
+    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        LightText(
+            text = text,
+            variant = LightTextVariant.Copy,
+            align = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 2f.gridUnitsAsDp()),
+        )
+    }
+}
+
+/** Two lines of text, the usual row of the tool. */
+@Composable
+fun Row2(
+    main: String,
+    detail: String?,
+    strikethrough: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .let { if (onClick != null) it.lightClickable(onClick = onClick) else it }
+            .padding(bottom = 1f.gridUnitsAsDp()),
+    ) {
+        LightText(text = main, variant = LightTextVariant.Copy, strikethrough = strikethrough)
+        if (!detail.isNullOrEmpty()) LightText(text = detail, variant = LightTextVariant.Detail)
+    }
+}
