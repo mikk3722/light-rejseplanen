@@ -31,7 +31,6 @@ import com.thelightphone.sdk.ui.lightClickable
 
 /** The state of a list that is fetched from the network. */
 sealed interface Load<out T> {
-    data object Idle : Load<Nothing>
     data object Busy : Load<Nothing>
     data class Failed(val message: String) : Load<Nothing>
     data class Done<T>(val value: T) : Load<T>
@@ -94,15 +93,17 @@ fun Row2(
     main: String,
     detail: String?,
     strikethrough: Boolean = false,
+    lighten: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
             .let { if (onClick != null) it.lightClickable(onClick = onClick) else it }
             .padding(bottom = 1f.gridUnitsAsDp()),
     ) {
-        LightText(text = main, variant = LightTextVariant.Copy, strikethrough = strikethrough)
-        if (!detail.isNullOrEmpty()) LightText(text = detail, variant = LightTextVariant.Detail)
+        LightText(text = main, variant = LightTextVariant.Copy, strikethrough = strikethrough, lighten = lighten)
+        if (!detail.isNullOrEmpty()) LightText(text = detail, variant = LightTextVariant.Detail, lighten = lighten)
     }
 }

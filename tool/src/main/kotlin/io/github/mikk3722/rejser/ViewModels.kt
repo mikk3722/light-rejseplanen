@@ -13,20 +13,16 @@ import kotlinx.coroutines.launch
 
 private const val STALE_MS = 60_000L
 
-/** What the trip list and the departure list share: loading, reloading, saving and being remembered. */
-abstract class ListViewModel<T>(private val store: Store, first: Shortcut) : LightViewModel<Unit>() {
-    protected val shortcut = MutableStateFlow(first)
+/** Loads something from the network, and again when it has gone old. */
+abstract class LoadingViewModel<T> : LightViewModel<Unit>() {
     val content = MutableStateFlow<Load<T>>(Load.Busy)
-
-    /** The saved shortcut for what is shown, or null when it isn't saved. */
-    val saved: StateFlow<Shortcut?> = combine(store.shortcuts, shortcut) { all, shown -> all.find(shown) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
     private var loading: Job? = null
     private var loadedAt: Long? = null
 
     /** [cursor] is where to continue from, or null for the newest. */
     protected abstract suspend fun fetch(cursor: String?): T
+
+    protected open suspend fun onLoaded() = Unit
 
     // Also called when the phone wakes with the tool open, where old times would mislead.
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
@@ -41,7 +37,7 @@ abstract class ListViewModel<T>(private val store: Store, first: Shortcut) : Lig
             content.value = try {
                 val result = fetch(cursor)
                 loadedAt = System.currentTimeMillis()
-                store.used(shortcut.value)
+                onLoaded()
                 Load.Done(result)
             } catch (e: TravelException) {
                 loadedAt = null
@@ -49,6 +45,17 @@ abstract class ListViewModel<T>(private val store: Store, first: Shortcut) : Lig
             }
         }
     }
+}
+
+/** What the trip list and the departure list share: being remembered and saved on the front page. */
+abstract class ShortcutViewModel<T>(private val store: Store, first: Shortcut) : LoadingViewModel<T>() {
+    protected val shortcut = MutableStateFlow(first)
+
+    /** The saved shortcut for what is shown, or null when it isn't saved. */
+    val saved: StateFlow<Shortcut?> = combine(store.shortcuts, shortcut) { all, shown -> all.find(shown) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    override suspend fun onLoaded() = store.used(shortcut.value)
 
     fun save(label: String) {
         val default = shortcut.value.title

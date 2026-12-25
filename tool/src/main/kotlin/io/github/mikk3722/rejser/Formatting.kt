@@ -1,7 +1,6 @@
 package io.github.mikk3722.rejser
 
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
@@ -27,19 +26,6 @@ fun formatChanges(changes: Int): String = when (changes) {
     else -> "$changes skift"
 }
 
-/**
- * Reads a time of day as typed on the phone: "8", "8:30", "8.30", "830" or "0830".
- * A time that has already passed today means tomorrow. Returns null if it isn't a time.
- */
-fun parseTime(text: String, now: LocalDateTime): LocalDateTime? {
-    val match = Regex("""(\d{1,2})(?:[:. ]?(\d{2}))?""").matchEntire(text.trim()) ?: return null
-    val hour = match.groupValues[1].toInt()
-    val minute = match.groupValues[2].ifEmpty { "0" }.toInt()
-    if (hour > 23 || minute > 59) return null
-    val today = now.toLocalDate().atTime(LocalTime.of(hour, minute))
-    return if (today.isBefore(now.withSecond(0).withNano(0))) today.plusDays(1) else today
-}
-
 internal fun Trip.summary(): String = listOfNotNull(
     "Aflyst".takeIf { cancelled },
     formatDuration(durationMinutes),
@@ -49,7 +35,7 @@ internal fun Trip.summary(): String = listOfNotNull(
 
 internal fun Leg.describe(): String {
     if (isWalk) return if (from.name == to.name) "Skift" else "Gå til ${to.name}"
-    val ride = listOfNotNull(name, direction?.let { if (it.startsWith("via ")) it else "mod $it" }).joinToString(" ")
+    val ride = listOfNotNull(name, direction?.let(::towards)).joinToString(" ")
     return listOfNotNull(
         "Aflyst".takeIf { cancelled },
         ride,
@@ -62,4 +48,22 @@ internal fun Departure.describe(): String = listOfNotNull(
     "Aflyst".takeIf { cancelled },
     direction.ifEmpty { null },
     track?.let { "spor $it" },
+).joinToString(" · ")
+
+/** Some signs say "via Frederiksberg" rather than where the train ends. */
+private fun towards(sign: String) = if (sign.startsWith("via ")) sign else "mod $sign"
+
+internal fun Ride.title(): String = when {
+    cancelled -> "Aflyst"
+    direction != null -> towards(direction).replaceFirstChar { it.uppercase() }
+    else -> "Til ${stops.lastOrNull()?.name.orEmpty()}"
+}
+
+internal fun RideStop.describe(role: String?): String = listOfNotNull(
+    role,
+    "Springes over".takeIf { cancelled },
+    track?.let { "spor $it" },
+    // Only worth a word when it waits
+    arrival?.takeIf { departure != null && it.planned.plusMinutes(1) < departure.planned }
+        ?.let { "ank. ${it.label()}" },
 ).joinToString(" · ")

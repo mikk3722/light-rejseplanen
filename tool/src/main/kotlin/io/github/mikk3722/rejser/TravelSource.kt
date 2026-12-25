@@ -11,6 +11,9 @@ interface TravelSource {
     suspend fun trips(query: TripQuery, cursor: String? = null): TripPage
 
     suspend fun departures(stop: Place): List<Departure>
+
+    /** [id] is the ride id of a [Leg] or a [Departure]. */
+    suspend fun ride(id: String): Ride
 }
 
 /** The source in use. */

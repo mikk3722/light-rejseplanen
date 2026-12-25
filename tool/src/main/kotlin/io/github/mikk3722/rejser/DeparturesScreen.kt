@@ -10,7 +10,7 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
 
 class DeparturesViewModel(store: Store, private val source: TravelSource, private val stop: Place) :
-    ListViewModel<List<Departure>>(store, Shortcut(stop)) {
+    ShortcutViewModel<List<Departure>>(store, Shortcut(stop)) {
     override suspend fun fetch(cursor: String?) = source.departures(stop)
 }
 
@@ -46,7 +46,7 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
             ),
         ) {
             when (val state = content) {
-                Load.Idle, Load.Busy -> Message("Henter afgange…")
+                Load.Busy -> Message("Henter afgange…")
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.isEmpty() -> Message("Ingen afgange fundet.")
                 is Load.Done -> ScrollList {
@@ -55,6 +55,12 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
                             main = "${departure.time.label()} ${departure.line}",
                             detail = departure.describe(),
                             strikethrough = departure.cancelled,
+                            onClick = departure.rideId?.let { id ->
+                                {
+                                    val ride = RideRef(id, departure.line, boardAt = departure.stopId)
+                                    navigateTo({ RideScreen(it, ride) })
+                                }
+                            },
                         )
                     }
                 }

@@ -46,10 +46,10 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
             put("fromPlace", query.from.id)
             put("toPlace", query.to.id)
             put("detailedLegs", "false")
-            query.time?.let {
+            query.time.at?.let {
                 put("time", it.atZone(DANISH_TIME).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
             }
-            if (query.arriveBy) put("arriveBy", "true")
+            if (query.time.arriveBy) put("arriveBy", "true")
             cursor?.let { put("pageCursor", it) }
         }.toPage(query)
 
@@ -59,6 +59,12 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
             put("n", "30")
             put("withAlerts", "false")
         }.toDepartures()
+
+    override suspend fun ride(id: String): Ride =
+        call("v6/trip", ItineraryDto.serializer()) {
+            put("tripId", id)
+            put("detailedLegs", "false")
+        }.toRide() ?: throw TravelException("Der er ingen oplysninger om denne tur.")
 
     private suspend fun <T> call(
         path: String,
@@ -78,7 +84,7 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
         when (status) {
             in 200..299 -> runCatching { json.decodeFromString(serializer, body) }
                 .getOrElse { throw TravelException("Svaret kunne ikke læses.") }
-            404 -> throw TravelException("Stedet findes ikke længere. Søg efter det igen.")
+            404 -> throw TravelException("Det findes ikke længere. Søg igen.")
             429 -> throw TravelException("For mange søgninger lige nu. Vent lidt og prøv igen.")
             else -> throw TravelException("Tjenesten svarede med en fejl ($status).")
         }
@@ -86,6 +92,6 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
 
     private companion object {
         const val BASE_URL = "https://api.transitous.org/api"
-        const val USER_AGENT = "Rejser/0.1.0 (https://github.com/mikk3722/light-rejseplanen)"
+        const val USER_AGENT = "Rejser/0.2.0 (https://github.com/mikk3722/light-rejseplanen)"
     }
 }

@@ -26,7 +26,7 @@ class PlaceViewModel(
     val recent: StateFlow<List<Place>> = store.recentPlaces
         .map { places -> places.filter { it.isStop || !stopsOnly } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    val results = MutableStateFlow<Load<List<Place>>>(Load.Idle)
+    val results = MutableStateFlow<Load<List<Place>>?>(null)
     var lastText = ""
         private set
     private var search: Job? = null
@@ -93,7 +93,7 @@ class PlaceScreen(
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.isEmpty() -> Message("Ingen steder fundet.")
                 is Load.Done -> ScrollList { Places(state.value) }
-                Load.Idle -> ScrollList {
+                null -> ScrollList {
                     Row2(prompt, null, onClick = ::openSearch)
                     Places(recent)
                 }

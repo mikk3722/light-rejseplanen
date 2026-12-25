@@ -6,6 +6,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -48,7 +49,7 @@ class TransitousApiTest {
 
     @Test
     fun `reads trips`() = runBlocking {
-        val query = TripQuery(roskilde, address, LocalDateTime.of(2026, 7, 1, 8, 0), arriveBy = true)
+        val query = TripQuery(roskilde, address, TripTime(LocalDateTime.of(2026, 7, 1, 8, 0), arriveBy = true))
         val page = api(fixture("plan.json")).trips(query, cursor = "LATER|1")
         val trip = page.trips.first()
         assertEquals("20:23 (+2)", trip.departure.label())
@@ -65,26 +66,48 @@ class TransitousApiTest {
     }
 
     @Test
+    fun `reads every stop of a train`() = runBlocking {
+        val ride = api(fixture("trip.json")).ride("20261225_20:33_dk-rejseplanen_174131997")
+        assertEquals("20261225_20:33_dk-rejseplanen_174131997", requests.single().url.parameters["tripId"])
+        assertEquals("Mod Østerport St.", ride.title())
+        assertEquals("DSB", ride.operator)
+        assertEquals(18, ride.stops.size)
+        assertEquals("20:33 (+5)", ride.stops.first().time.label())
+        val mine = ride.stops.first { it.id == roskilde.id }
+        assertEquals("21:54", mine.time.label())
+        assertEquals("Du står på · ank. 21:50 (+1)", mine.describe("Du står på"))
+        assertEquals("spor 2", ride.stops.first { it.name == "Høje Taastrup St." }.describe(null))
+        assertEquals("spor 1", ride.stops.last().describe(null))
+        val now = LocalDateTime.of(2026, 12, 25, 21, 54, 30)
+        assertEquals("Viby Sjælland St.", ride.stops.last { it.isPassed(now) }.name)
+    }
+
+    @Test
     fun `explains errors`() = runBlocking {
         val gone = assertFailsWith<TravelException> { api("{}", HttpStatusCode.NotFound).departures(roskilde) }
-        assertTrue("Søg efter det igen" in gone.message!!)
+        assertTrue("Søg igen" in gone.message!!)
         val offline = TransitousApi(MockEngine { throw IOException() })
         assertTrue("Ingen forbindelse" in assertFailsWith<TravelException> { offline.departures(roskilde) }.message!!)
     }
 }
 
 class FormattingTest {
-    private val now = LocalDateTime.of(2026, 12, 25, 18, 53, 40)
+    private val today = LocalDate.of(2026, 12, 25)
 
     @Test
-    fun `reads times as typed`() {
-        for (text in listOf("20:05", "20.05", "2005", " 20 05 ")) {
-            assertEquals(LocalDateTime.of(2026, 12, 25, 20, 5), parseTime(text, now), text)
-        }
-        assertEquals(LocalDateTime.of(2026, 12, 25, 18, 53), parseTime("18:53", now))
-        assertEquals(LocalDateTime.of(2026, 12, 26, 8, 0), parseTime("8", now))
-        assertEquals(LocalDateTime.of(2026, 12, 26, 8, 30), parseTime("830", now))
-        for (text in listOf("", "24:00", "8:75", "snart")) assertNull(parseTime(text, now), text)
+    fun `names the chosen time`() {
+        assertEquals("Nu", TripTime.NOW.label(today))
+        assertEquals("Afgang 20:05", TripTime(today.atTime(20, 5)).label(today))
+        assertEquals("Ankomst i morgen 08:00", TripTime(today.plusDays(1).atTime(8, 0), true).label(today))
+        assertEquals("ANK 08:00", TripTime(today.atTime(8, 0), arriveBy = true).shortLabel())
+        assertEquals("Afgang man. 28. dec. 08:00", TripTime(today.plusDays(3).atTime(8, 0)).label(today))
+    }
+
+    @Test
+    fun `rounds up to what the wheels can show`() {
+        assertEquals(today.atTime(18, 55), today.atTime(18, 53, 40).roundUpToStep())
+        assertEquals(today.atTime(18, 55), today.atTime(18, 55, 10).roundUpToStep())
+        assertEquals(today.plusDays(1).atTime(0, 0), today.atTime(23, 58).roundUpToStep())
     }
 
     @Test

@@ -3,12 +3,13 @@
 Et uofficielt tool til Light Phone III, der finder rejser og afgange i Danmark.
 
 - Åbner på dine gemte og seneste rejser og stoppesteder, med ét tryk til næste afgang
-- Søg en rejse mellem stop eller adresser, nu eller på et bestemt tidspunkt
+- Søg en rejse mellem stop eller adresser, nu eller med valgt dato og tid for afgang eller ankomst
 - Se forsinkelser, spor og aflysninger, når de er meldt ind
 - Gem en rejse eller et stop med dit eget navn, f.eks. "Arbejde", og vend rejsen med ét tryk
 - Se afgange fra et stop
+- Tryk på et tog eller en bus og se alle stop med tider, spor og forsinkelser
 
-Toolet er kun kørt i en simuleret telefon indtil videre, ikke på en rigtig Light Phone.
+Version 0.1.0 er prøvet på en Light Phone III.
 
 ## Data
 

@@ -23,9 +23,7 @@ data class Place(
 data class TripQuery(
     val from: Place,
     val to: Place,
-    /** null means now */
-    val time: LocalDateTime? = null,
-    val arriveBy: Boolean = false,
+    val time: TripTime = TripTime.NOW,
 )
 
 /** A planned time and, when known, the live one. */
@@ -34,7 +32,7 @@ data class StopTime(val planned: LocalDateTime, val live: LocalDateTime?) {
     val delayMinutes: Long get() = live?.let { Duration.between(planned, it).toMinutes() } ?: 0
 }
 
-data class Call(val name: String, val time: StopTime, val track: String?)
+data class Call(val name: String, val time: StopTime, val track: String?, val stopId: String?)
 
 data class Leg(
     val name: String,
@@ -43,6 +41,8 @@ data class Leg(
     val from: Call,
     val to: Call,
     val cancelled: Boolean,
+    /** For [TravelSource.ride]. Null when walking. */
+    val rideId: String?,
 )
 
 data class Trip(val legs: List<Leg>) {
@@ -62,6 +62,31 @@ data class Departure(
     val direction: String,
     val time: StopTime,
     val track: String?,
+    val cancelled: Boolean,
+    /** For [TravelSource.ride] */
+    val rideId: String?,
+    val stopId: String?,
+)
+
+/** A stop on a [Ride]. The first has no [arrival] and the last has no [departure]. */
+data class RideStop(
+    val id: String?,
+    val name: String,
+    val arrival: StopTime?,
+    val departure: StopTime?,
+    val track: String?,
+    val cancelled: Boolean,
+) {
+    val time: StopTime get() = checkNotNull(departure ?: arrival)
+
+    fun isPassed(now: LocalDateTime): Boolean = time.actual.isBefore(now.withSecond(0).withNano(0))
+}
+
+/** One train, bus and so on, from its first stop to its last. */
+data class Ride(
+    val direction: String?,
+    val operator: String?,
+    val stops: List<RideStop>,
     val cancelled: Boolean,
 )
 
@@ -107,14 +132,23 @@ internal data class LegDto(
     val headsign: String? = null,
     val displayName: String? = null,
     val cancelled: Boolean = false,
+    val tripId: String? = null,
+    val agencyName: String? = null,
+    val intermediateStops: List<PlaceDto> = emptyList(),
 )
 
 @Serializable
 internal data class PlaceDto(
     val name: String = "",
+    val stopId: String? = null,
     val track: String? = null,
+    val arrival: String? = null,
+    val scheduledArrival: String? = null,
+    val arrivalTimestampReason: String? = null,
     val departure: String? = null,
     val scheduledDeparture: String? = null,
+    val departureTimestampReason: String? = null,
+    val cancelled: Boolean = false,
 )
 
 @Serializable
@@ -129,6 +163,7 @@ internal data class StopTimeDto(
     val cancelled: Boolean = false,
     val tripCancelled: Boolean = false,
     val pickupDropoffType: String? = null,
+    val tripId: String? = null,
 )
 
 internal fun List<MatchDto>.toPlaces(): List<Place> = map { match ->
@@ -169,9 +204,10 @@ private fun LegDto.toLeg(query: TripQuery) = Leg(
     name = displayName.orEmpty(),
     isWalk = mode == "WALK",
     direction = headsign?.ifEmpty { null },
-    from = Call(from.nameIn(query), stopTime(scheduledStartTime, startTime, realTime), from.track),
-    to = Call(to.nameIn(query), stopTime(scheduledEndTime, endTime, realTime), to.track),
+    from = Call(from.nameIn(query), stopTime(scheduledStartTime, startTime, realTime), from.track, from.stopId),
+    to = Call(to.nameIn(query), stopTime(scheduledEndTime, endTime, realTime), to.track, to.stopId),
     cancelled = cancelled,
+    rideId = tripId,
 )
 
 /** Transitous names the ends of the trip START and END when they aren't stops. */
@@ -192,8 +228,30 @@ internal fun StopTimesDto.toDepartures(): List<Departure> = stopTimes.mapNotNull
         time = stopTime(planned, it.place.departure ?: planned, it.realTime),
         track = it.place.track,
         cancelled = cancelled,
+        rideId = it.tripId,
+        stopId = it.place.stopId,
     )
 }.sortedBy { it.time.actual }
+
+/** The answer is an itinerary with the whole ride as its only leg. */
+internal fun ItineraryDto.toRide(): Ride? {
+    val leg = legs.firstOrNull() ?: return null
+    return Ride(
+        direction = leg.headsign?.ifEmpty { null },
+        operator = leg.agencyName?.ifEmpty { null },
+        stops = (listOf(leg.from) + leg.intermediateStops + leg.to).mapNotNull { it.toRideStop() },
+        cancelled = leg.cancelled,
+    )
+}
+
+private fun PlaceDto.toRideStop(): RideStop? {
+    val arrival = scheduledArrival?.let { stopTime(it, arrival ?: it, arrivalTimestampReason.isLive()) }
+    val departure = scheduledDeparture?.let { stopTime(it, departure ?: it, departureTimestampReason.isLive()) }
+    if (arrival == null && departure == null) return null
+    return RideStop(stopId, name, arrival, departure, track, cancelled)
+}
+
+private fun String?.isLive() = this != null && this != "NO_RT_DATA" && this != "INCONSISTENT_RT"
 
 private fun stopTime(planned: String, actual: String, isLive: Boolean) =
     StopTime(planned.toDanishTime(), if (isLive) actual.toDanishTime() else null)

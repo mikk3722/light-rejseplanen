@@ -6,21 +6,14 @@ import androidx.compose.runtime.getValue
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
-import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import java.time.LocalDateTime
+import java.time.LocalDate
 
-data class NewTrip(
-    val from: Place? = null,
-    val to: Place? = null,
-    val time: LocalDateTime? = null,
-    val arriveBy: Boolean = false,
-    val badTime: Boolean = false,
-) {
+data class NewTrip(val from: Place? = null, val to: Place? = null, val time: TripTime = TripTime.NOW) {
     val query: TripQuery?
-        get() = if (from != null && to != null) TripQuery(from, to, time, arriveBy) else null
+        get() = if (from != null && to != null) TripQuery(from, to, time) else null
 }
 
 class NewTripViewModel : LightViewModel<Unit>() {
@@ -28,12 +21,7 @@ class NewTripViewModel : LightViewModel<Unit>() {
 
     fun setFrom(place: Place) = trip.update { it.copy(from = place) }
     fun setTo(place: Place) = trip.update { it.copy(to = place) }
-    fun toggleArriveBy() = trip.update { it.copy(arriveBy = !it.arriveBy) }
-
-    fun setTime(text: String) {
-        val time = parseTime(text, LocalDateTime.now(DANISH_TIME))
-        trip.update { it.copy(time = time, badTime = time == null && text.isNotBlank()) }
-    }
+    fun setTime(time: TripTime) = trip.update { it.copy(time = time) }
 }
 
 class NewTripScreen(sealedActivity: SealedLightActivity) :
@@ -52,13 +40,6 @@ class NewTripScreen(sealedActivity: SealedLightActivity) :
     private fun pickTo() =
         navigateTo({ PlaceScreen(it, "Til", stopsOnly = false) }, viewModel::setTo)
 
-    private fun editTime(current: LocalDateTime?) = editText(
-        title = "Klokken (tom = nu)",
-        text = current?.clock().orEmpty(),
-        singleLine = true,
-        submitLabel = "OK",
-    ) { result -> if (result is LightTextEditResult.Submitted) viewModel.setTime(result.text) }
-
     @Composable
     override fun Content() {
         val trip by viewModel.trip.collectAsState()
@@ -75,14 +56,8 @@ class NewTripScreen(sealedActivity: SealedLightActivity) :
             ScrollList {
                 Row2(trip.from?.name ?: "Vælg sted", "Fra", onClick = ::pickFrom)
                 Row2(trip.to?.name ?: "Vælg sted", "Til", onClick = ::pickTo)
-                Row2(
-                    trip.time?.clock() ?: "Nu",
-                    if (trip.badTime) "Skriv klokken som 8:30" else "Tid",
-                ) { editTime(trip.time) }
-                if (trip.time != null) {
-                    Row2(if (trip.arriveBy) "Ankomst" else "Afgang", "Tiden gælder") {
-                        viewModel.toggleArriveBy()
-                    }
+                Row2(trip.time.label(LocalDate.now(DANISH_TIME)), "Tid") {
+                    navigateTo({ TimeScreen(it, trip.time) }, viewModel::setTime)
                 }
             }
         }

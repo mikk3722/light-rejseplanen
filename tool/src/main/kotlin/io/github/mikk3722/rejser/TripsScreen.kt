@@ -9,13 +9,21 @@ import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
+import com.thelightphone.sdk.ui.LightText
+import com.thelightphone.sdk.ui.LightTextVariant
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalDate
 
 class TripsViewModel(store: Store, private val source: TravelSource, first: TripQuery) :
-    ListViewModel<TripPage>(store, Shortcut(first.from, first.to)) {
+    ShortcutViewModel<TripPage>(store, Shortcut(first.from, first.to)) {
     val query = MutableStateFlow(first)
 
     override suspend fun fetch(cursor: String?) = source.trips(query.value, cursor)
+
+    fun setTime(time: TripTime) {
+        query.value = query.value.copy(time = time)
+        load()
+    }
 
     fun turnAround() {
         val turned = query.value.copy(from = query.value.to, to = query.value.from)
@@ -55,6 +63,9 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
                     onClick = viewModel::turnAround,
                     contentDescription = "Modsat vej",
                 ),
+                LightBarButton.Text(query.time.shortLabel()) {
+                    navigateTo({ TimeScreen(it, query.time) }, viewModel::setTime)
+                },
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
                     onClick = { viewModel.load() },
@@ -63,10 +74,13 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
             ),
         ) {
             when (val state = content) {
-                Load.Idle, Load.Busy -> Message("Finder rejser…")
+                Load.Busy -> Message("Finder rejser…")
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.trips.isEmpty() -> Message("Ingen rejser fundet.")
                 is Load.Done -> ScrollList {
+                    if (query.time.at != null) {
+                        LightText(query.time.label(LocalDate.now(DANISH_TIME)), LightTextVariant.Fine)
+                    }
                     state.value.earlier?.let { Row2("Tidligere", null) { viewModel.load(it) } }
                     state.value.trips.forEach { trip ->
                         Row2(
@@ -91,7 +105,17 @@ class TripScreen(sealedActivity: SealedLightActivity, private val trip: Trip) :
         ToolPage(title = formatDuration(trip.durationMinutes), onBack = { goBack() }) {
             ScrollList {
                 trip.legs.forEach { leg ->
-                    Row2("${leg.from.time.label()} ${leg.from.name}", leg.describe(), leg.cancelled)
+                    Row2(
+                        main = "${leg.from.time.label()} ${leg.from.name}",
+                        detail = leg.describe(),
+                        strikethrough = leg.cancelled,
+                        onClick = leg.rideId?.let { id ->
+                            {
+                                val ride = RideRef(id, leg.name, leg.from.stopId, leg.to.stopId)
+                                navigateTo({ RideScreen(it, ride) })
+                            }
+                        },
+                    )
                 }
                 val end = trip.legs.last().to
                 Row2("${end.time.label()} ${end.name}", "Fremme")
