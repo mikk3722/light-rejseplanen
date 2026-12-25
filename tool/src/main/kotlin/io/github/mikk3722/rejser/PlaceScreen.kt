@@ -20,10 +20,10 @@ import kotlinx.coroutines.launch
 
 class PlaceViewModel(
     private val store: Store,
-    private val api: RejseplanApi,
+    private val source: TravelSource,
     private val stopsOnly: Boolean,
 ) : LightViewModel<Place>() {
-    val recent: StateFlow<List<Place>> = store.recent
+    val recent: StateFlow<List<Place>> = store.recentPlaces
         .map { places -> places.filter { it.isStop || !stopsOnly } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val results = MutableStateFlow<Load<List<Place>>>(Load.Idle)
@@ -38,8 +38,8 @@ class PlaceViewModel(
         results.value = Load.Busy
         search = viewModelScope.launch {
             results.value = try {
-                Load.Done(api.searchPlaces(store.requireKey(), lastText).filter { it.isStop || !stopsOnly })
-            } catch (e: RejseplanException) {
+                Load.Done(source.searchPlaces(lastText, stopsOnly))
+            } catch (e: TravelException) {
                 Load.Failed(e.message.orEmpty())
             }
         }
@@ -47,7 +47,7 @@ class PlaceViewModel(
 
     fun pick(place: Place, done: () -> Unit) {
         viewModelScope.launch {
-            store.addRecent(place)
+            store.addRecentPlace(place)
             done()
         }
     }
@@ -63,7 +63,7 @@ class PlaceScreen(
     override val viewModelClass: Class<PlaceViewModel> get() = PlaceViewModel::class.java
 
     override fun createViewModel() =
-        PlaceViewModel(Store(lightContext.dataStore), RejseplanApi.shared, stopsOnly)
+        PlaceViewModel(Store(lightContext.dataStore), travelSource, stopsOnly)
 
     private val prompt = if (stopsOnly) "Søg stoppested" else "Søg stop eller adresse"
 
@@ -104,7 +104,7 @@ class PlaceScreen(
     @Composable
     private fun Places(places: List<Place>) {
         places.forEach { place ->
-            Row2(place.name, if (place.isStop) null else "Adresse eller sted") {
+            Row2(place.name, if (place.isStop) place.area else listOfNotNull("Adresse eller sted", place.area).joinToString(" · ")) {
                 viewModel.pick(place) { goBack(place) }
             }
         }

@@ -1,20 +1,24 @@
 package io.github.mikk3722.rejser
 
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Duration
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 // ---- What the tool works with ----
 
-/** A stop, address or point of interest. [id] is Rejseplan's own id and is passed back unchanged. */
+/**
+ * A stop, address or point of interest. [id] is what Transitous takes as a place: a stop id, or
+ * "latitude,longitude" for everything else. [area] tells places with the same name apart.
+ */
 @Serializable
-data class Place(val id: String, val name: String, val isStop: Boolean = true)
-
-@Serializable
-data class SavedTrip(val from: Place, val to: Place)
+data class Place(
+    val id: String,
+    val name: String,
+    val isStop: Boolean = true,
+    val area: String? = null,
+)
 
 data class TripQuery(
     val from: Place,
@@ -30,7 +34,7 @@ data class StopTime(val planned: LocalDateTime, val live: LocalDateTime?) {
     val delayMinutes: Long get() = live?.let { Duration.between(planned, it).toMinutes() } ?: 0
 }
 
-data class Call(val name: String, val time: StopTime, val track: String?, val trackChanged: Boolean)
+data class Call(val name: String, val time: StopTime, val track: String?)
 
 data class Leg(
     val name: String,
@@ -61,118 +65,122 @@ data class Departure(
     val cancelled: Boolean,
 )
 
-// ---- What Rejseplan API 2.0 answers ----
+// ---- What Transitous (MOTIS) answers ----
+
+val DANISH_TIME: ZoneId = ZoneId.of("Europe/Copenhagen")
 
 @Serializable
-internal data class LocationsDto(
-    @SerialName("stopLocationOrCoordLocation") val entries: List<LocationEntryDto> = emptyList(),
+internal data class MatchDto(
+    val type: String,
+    val name: String,
+    val id: String = "",
+    val lat: Double,
+    val lon: Double,
+    val areas: List<AreaDto> = emptyList(),
 )
 
 @Serializable
-internal data class LocationEntryDto(
-    @SerialName("StopLocation") val stop: LocationDto? = null,
-    @SerialName("CoordLocation") val coord: LocationDto? = null,
+internal data class AreaDto(val name: String, val default: Boolean = false)
+
+@Serializable
+internal data class PlanDto(
+    val direct: List<ItineraryDto> = emptyList(),
+    val itineraries: List<ItineraryDto> = emptyList(),
+    val previousPageCursor: String = "",
+    val nextPageCursor: String = "",
 )
 
 @Serializable
-internal data class LocationDto(val id: String? = null, val name: String? = null)
-
-@Serializable
-internal data class TripsDto(
-    @SerialName("Trip") val trips: List<TripDto> = emptyList(),
-    val scrB: String? = null,
-    val scrF: String? = null,
-)
-
-@Serializable
-internal data class TripDto(@SerialName("LegList") val legList: LegListDto? = null)
-
-@Serializable
-internal data class LegListDto(@SerialName("Leg") val legs: List<LegDto> = emptyList())
+internal data class ItineraryDto(val legs: List<LegDto> = emptyList())
 
 @Serializable
 internal data class LegDto(
-    @SerialName("Origin") val origin: CallDto,
-    @SerialName("Destination") val destination: CallDto,
-    val name: String? = null,
-    val type: String? = null,
-    val direction: String? = null,
-    val cancelled: Boolean = false,
-    val partCancelled: Boolean = false,
-)
-
-@Serializable
-internal data class CallDto(
-    val name: String? = null,
-    val date: String,
-    val time: String,
-    val rtDate: String? = null,
-    val rtTime: String? = null,
-    val track: String? = null,
-    val rtTrack: String? = null,
-)
-
-@Serializable
-internal data class DeparturesDto(
-    @SerialName("Departure") val departures: List<DepartureDto> = emptyList(),
-)
-
-@Serializable
-internal data class DepartureDto(
-    val name: String? = null,
-    val direction: String? = null,
-    val date: String,
-    val time: String,
-    val rtDate: String? = null,
-    val rtTime: String? = null,
-    val track: String? = null,
-    val rtTrack: String? = null,
+    val mode: String,
+    val from: PlaceDto,
+    val to: PlaceDto,
+    val startTime: String,
+    val endTime: String,
+    val scheduledStartTime: String,
+    val scheduledEndTime: String,
+    val realTime: Boolean = false,
+    val headsign: String? = null,
+    val displayName: String? = null,
     val cancelled: Boolean = false,
 )
 
-internal fun LocationsDto.toPlaces(): List<Place> = entries.mapNotNull { entry ->
-    val location = entry.stop ?: entry.coord ?: return@mapNotNull null
-    val id = location.id ?: return@mapNotNull null
-    val name = location.name ?: return@mapNotNull null
-    Place(id = id, name = name.trim(), isStop = entry.stop != null)
+@Serializable
+internal data class PlaceDto(
+    val name: String = "",
+    val track: String? = null,
+    val departure: String? = null,
+    val scheduledDeparture: String? = null,
+)
+
+@Serializable
+internal data class StopTimesDto(val stopTimes: List<StopTimeDto> = emptyList())
+
+@Serializable
+internal data class StopTimeDto(
+    val place: PlaceDto,
+    val displayName: String = "",
+    val headsign: String = "",
+    val realTime: Boolean = false,
+    val cancelled: Boolean = false,
+    val tripCancelled: Boolean = false,
+    val pickupDropoffType: String? = null,
+)
+
+internal fun List<MatchDto>.toPlaces(): List<Place> = map { match ->
+    val isStop = match.type == "STOP"
+    Place(
+        id = if (isStop) match.id else "${match.lat},${match.lon}",
+        name = match.name,
+        isStop = isStop,
+        area = match.areas.firstOrNull { it.default }?.name,
+    )
 }
 
-internal fun TripsDto.toPage(): TripPage = TripPage(
-    trips = trips.mapNotNull { trip ->
-        trip.legList?.legs.orEmpty().map { it.toLeg() }.takeIf { it.isNotEmpty() }?.let(::Trip)
-    },
-    earlier = scrB,
-    later = scrF,
+internal fun PlanDto.toPage(query: TripQuery): TripPage = TripPage(
+    trips = (direct + itineraries)
+        .filter { it.legs.isNotEmpty() }
+        .map { itinerary -> Trip(itinerary.legs.map { it.toLeg(query) }) }
+        .sortedBy { it.departure.actual },
+    earlier = previousPageCursor.ifEmpty { null },
+    later = nextPageCursor.ifEmpty { null },
 )
 
-// Everything that isn't a ride (JNY) is a transfer on foot, by bike and so on.
-private fun LegDto.toLeg() = Leg(
-    name = name.orEmpty().trim(),
-    isWalk = type != "JNY",
-    direction = direction?.trim(),
-    from = origin.toCall(),
-    to = destination.toCall(),
-    cancelled = cancelled || partCancelled,
+private fun LegDto.toLeg(query: TripQuery) = Leg(
+    name = displayName.orEmpty(),
+    isWalk = mode == "WALK",
+    direction = headsign?.ifEmpty { null },
+    from = Call(from.nameIn(query), stopTime(scheduledStartTime, startTime, realTime), from.track),
+    to = Call(to.nameIn(query), stopTime(scheduledEndTime, endTime, realTime), to.track),
+    cancelled = cancelled,
 )
 
-private fun CallDto.toCall() = Call(
-    name = name.orEmpty().trim(),
-    time = stopTime(date, time, rtDate, rtTime),
-    track = rtTrack ?: track,
-    trackChanged = rtTrack != null && track != null && rtTrack != track,
-)
+/** Transitous names the ends of the trip START and END when they aren't stops. */
+private fun PlaceDto.nameIn(query: TripQuery): String = when (name) {
+    "START" -> query.from.name
+    "END" -> query.to.name
+    else -> name
+}
 
-internal fun DeparturesDto.toDepartures(): List<Departure> = departures.map {
+internal fun StopTimesDto.toDepartures(): List<Departure> = stopTimes.mapNotNull {
+    val cancelled = it.cancelled || it.tripCancelled
+    // The last stop of a trip is listed too, but nobody can get on there.
+    if (it.pickupDropoffType == "NOT_ALLOWED" && !cancelled) return@mapNotNull null
+    val planned = it.place.scheduledDeparture ?: return@mapNotNull null
     Departure(
-        line = it.name.orEmpty().trim(),
-        direction = it.direction.orEmpty().trim(),
-        time = stopTime(it.date, it.time, it.rtDate, it.rtTime),
-        track = it.rtTrack ?: it.track,
-        cancelled = it.cancelled,
+        line = it.displayName,
+        direction = it.headsign,
+        time = stopTime(planned, it.place.departure ?: planned, it.realTime),
+        track = it.place.track,
+        cancelled = cancelled,
     )
 }.sortedBy { it.time.actual }
 
-private fun stopTime(date: String, time: String, rtDate: String?, rtTime: String?) = StopTime(
-    planned = LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(time)),
-    live = rtTime?.let { LocalDateTime.of(LocalDate.parse(rtDate ?: date), LocalTime.parse(it)) },
-)
+private fun stopTime(planned: String, actual: String, isLive: Boolean) =
+    StopTime(planned.toDanishTime(), if (isLive) actual.toDanishTime() else null)
+
+private fun String.toDanishTime(): LocalDateTime =
+    OffsetDateTime.parse(this).atZoneSameInstant(DANISH_TIME).toLocalDateTime()

@@ -29,7 +29,7 @@ import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
 
-/** The state of a list that is fetched from Rejseplan. */
+/** The state of a list that is fetched from the network. */
 sealed interface Load<out T> {
     data object Idle : Load<Nothing>
     data object Busy : Load<Nothing>
@@ -61,6 +61,12 @@ fun ToolPage(
         }
     }
 }
+
+fun saveButton(isSaved: Boolean, onSave: () -> Unit, onForget: () -> Unit) = LightBarButton.LightIcon(
+    if (isSaved) LightIcons.STAR else LightIcons.STAR_OUTLINE,
+    onClick = if (isSaved) onForget else onSave,
+    contentDescription = if (isSaved) "Fjern fra forsiden" else "Gem på forsiden",
+)
 
 @Composable
 fun ColumnScope.ScrollList(content: @Composable ColumnScope.() -> Unit) {

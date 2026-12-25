@@ -3,92 +3,71 @@ package io.github.mikk3722.rejser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
-import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
-class TripsViewModel(
-    private val store: Store,
-    private val api: RejseplanApi,
-    private val query: TripQuery,
-) : LightViewModel<Unit>() {
-    private val savedTrip = SavedTrip(query.from, query.to)
-    val isSaved: StateFlow<Boolean> = store.saved
-        .map { savedTrip in it }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
-    val page = MutableStateFlow<Load<TripPage>>(Load.Idle)
-    private var loading: Job? = null
+class TripsViewModel(store: Store, private val source: TravelSource, first: TripQuery) :
+    ListViewModel<TripPage>(store, Shortcut(first.from, first.to)) {
+    val query = MutableStateFlow(first)
 
-    init {
+    override suspend fun fetch(cursor: String?) = source.trips(query.value, cursor)
+
+    fun turnAround() {
+        val turned = query.value.copy(from = query.value.to, to = query.value.from)
+        query.value = turned
+        shortcut.value = Shortcut(turned.from, turned.to)
         load()
-    }
-
-    /** [scroll] is where to continue from, taken from the page being shown. */
-    fun load(scroll: String? = null) {
-        loading?.cancel()
-        page.value = Load.Busy
-        loading = viewModelScope.launch {
-            page.value = try {
-                Load.Done(api.trips(store.requireKey(), query, scroll))
-            } catch (e: RejseplanException) {
-                Load.Failed(e.message.orEmpty())
-            }
-        }
-    }
-
-    fun toggleSaved() {
-        viewModelScope.launch { store.toggleSaved(savedTrip) }
     }
 }
 
-class TripsScreen(sealedActivity: SealedLightActivity, private val query: TripQuery) :
+class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQuery) :
     LightScreen<Unit, TripsViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<TripsViewModel> get() = TripsViewModel::class.java
 
-    override fun createViewModel() =
-        TripsViewModel(Store(lightContext.dataStore), RejseplanApi.shared, query)
+    override fun createViewModel() = TripsViewModel(Store(lightContext.dataStore), travelSource, first)
+
+    private fun save(name: String) = editText(
+        title = "Gem som",
+        text = name,
+        singleLine = true,
+        submitLabel = "GEM",
+    ) { result -> if (result is LightTextEditResult.Submitted) viewModel.save(result.text) }
 
     @Composable
     override fun Content() {
-        val page by viewModel.page.collectAsState()
-        val isSaved by viewModel.isSaved.collectAsState()
-        val shown = (page as? Load.Done)?.value
+        val content by viewModel.content.collectAsState()
+        val query by viewModel.query.collectAsState()
+        val saved by viewModel.saved.collectAsState()
 
         ToolPage(
-            title = query.to.name,
+            title = saved?.title ?: query.to.name,
             onBack = { goBack() },
-            rightButton = LightBarButton.LightIcon(
-                if (isSaved) LightIcons.STAR else LightIcons.STAR_OUTLINE,
-                onClick = viewModel::toggleSaved,
-                contentDescription = if (isSaved) "Glem rejsen" else "Gem rejsen",
-            ),
+            rightButton = saveButton(saved != null, onSave = { save(query.to.name) }, viewModel::forget),
             bottomItems = listOf(
-                shown?.earlier?.let { LightBarButton.Text("FØR") { viewModel.load(it) } },
+                LightBarButton.LightIcon(
+                    LightIcons.REVERSE_ORDER,
+                    onClick = viewModel::turnAround,
+                    contentDescription = "Modsat vej",
+                ),
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
                     onClick = { viewModel.load() },
                     contentDescription = "Opdater",
                 ),
-                shown?.later?.let { LightBarButton.Text("SENERE") { viewModel.load(it) } },
             ),
         ) {
-            when (val state = page) {
+            when (val state = content) {
                 Load.Idle, Load.Busy -> Message("Finder rejser…")
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.trips.isEmpty() -> Message("Ingen rejser fundet.")
                 is Load.Done -> ScrollList {
+                    state.value.earlier?.let { Row2("Tidligere", null) { viewModel.load(it) } }
                     state.value.trips.forEach { trip ->
                         Row2(
                             main = "${trip.departure.label()} – ${trip.arrival.label()}",
@@ -96,6 +75,7 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val query: TripQu
                             strikethrough = trip.cancelled,
                         ) { navigateTo({ TripScreen(it, trip) }) }
                     }
+                    state.value.later?.let { Row2("Senere", null) { viewModel.load(it) } }
                 }
             }
         }

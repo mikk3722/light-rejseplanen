@@ -1,0 +1,202 @@
+[
+ {
+  "type": "STOP",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    2.0
+   ]
+  ],
+  "name": "Roskilde St.",
+  "id": "dk-rejseplanen_000008600617",
+  "lat": 55.638830000000006,
+  "lon": 12.089072999999999,
+  "country": "DK",
+  "tz": "Europe/Copenhagen",
+  "areas": [
+   {
+    "name": "Danmark",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Region Sjælland",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Roskilde Kommune",
+    "adminLevel": 7.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   }
+  ],
+  "score": -28.56812286376953,
+  "modes": [
+   "HIGHSPEED_RAIL",
+   "LONG_DISTANCE",
+   "REGIONAL_RAIL",
+   "BUS"
+  ],
+  "importance": 0.008718108758330345
+ },
+ {
+  "type": "STOP",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    2.0
+   ]
+  ],
+  "name": "Roskilde St.",
+  "id": "dk-rejseplanen_000000010414",
+  "lat": 55.63779,
+  "lon": 12.083367999999998,
+  "country": "DK",
+  "tz": "Europe/Copenhagen",
+  "areas": [
+   {
+    "name": "Danmark",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Region Sjælland",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Roskilde Kommune",
+    "adminLevel": 7.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   }
+  ],
+  "score": -26.100000381469727,
+  "modes": [
+   "BUS"
+  ],
+  "importance": 1.7728933016769588e-05
+ },
+ {
+  "type": "PLACE",
+  "category": "shop_other_16",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    2.0
+   ]
+  ],
+  "name": "Storage24 Roskilde",
+  "id": "way/1188418372",
+  "lat": 55.6435162,
+  "lon": 12.1369618,
+  "country": "DK",
+  "tz": "Europe/Copenhagen",
+  "areas": [
+   {
+    "name": "Danmark",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Region Sjælland",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Roskilde Kommune",
+    "adminLevel": 7.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   }
+  ],
+  "score": -20.5
+ },
+ {
+  "type": "ADDRESS",
+  "tokens": [
+   [
+    0.0,
+    13.0
+   ],
+   [
+    14.0,
+    2.0
+   ]
+  ],
+  "name": "Nørrebrogade 200",
+  "id": "",
+  "lat": 55.6983,
+  "lon": 12.5431,
+  "street": "Nørrebrogade",
+  "houseNumber": "200",
+  "country": "DK",
+  "tz": "Europe/Copenhagen",
+  "areas": [
+   {
+    "name": "Danmark",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Region Hovedstaden",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Region Hovedstaden",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Københavns Kommune",
+    "adminLevel": 7.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   },
+   {
+    "name": "Københavns Kommune",
+    "adminLevel": 7.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   }
+  ],
+  "score": -25.75
+ }
+]

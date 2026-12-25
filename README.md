@@ -1,20 +1,22 @@
 # Rejser
 
-Et uofficielt tool til Light Phone III, der finder rejser og afgange med Rejseplans API 2.0.
+Et uofficielt tool til Light Phone III, der finder rejser og afgange i Danmark.
 
+- Åbner på dine gemte og seneste rejser og stoppesteder, med ét tryk til næste afgang
 - Søg en rejse mellem stop eller adresser, nu eller på et bestemt tidspunkt
-- Se forsinkelser, spor og aflysninger
-- Gem faste rejser
+- Se forsinkelser, spor og aflysninger, når de er meldt ind
+- Gem en rejse eller et stop med dit eget navn, f.eks. "Arbejde", og vend rejsen med ét tryk
 - Se afgange fra et stop
 
 Toolet er ikke bygget eller afprøvet på en telefon endnu.
 
-## Nøgle
+## Data
 
-Du skal bruge din egen nøgle (`accessId`) fra
-[Rejseplan Labs](https://labs.rejseplan.dk/hc/da/articles/21554723926557-Om-API-2-0).
-Den er gratis til ikke-kommerciel brug, op til 50.000 kald om måneden. Nøglen indtastes i toolet
-og gemmes kun på telefonen. Læg den aldrig i koden.
+Toolet spørger [Transitous](https://transitous.org), en åben rejseplanlægger drevet af frivillige.
+De bruger Rejseplans egne køreplaner (GTFS) og realtidsdata (SIRI). Der skal ikke bruges en nøgle.
+Se [datakilderne](https://transitous.org/sources) og
+[reglerne for brug](https://transitous.org/api/): ikke-kommercielt, åben kildekode, og højst
+omkring 720 rejsesøgninger i døgnet uden aftale. Derfor henter toolet kun noget, når du beder om det.
 
 ## Byg
 
@@ -28,5 +30,4 @@ Selve toolet ligger i `tool/`. Resten er [light-sdk](https://github.com/lightpho
 
 ## Privatliv
 
-Søgninger og nøglen sendes kun til Rejseplan. Gemte rejser og seneste steder bliver på telefonen.
-Data: Rejseplan, CC BY 4.0.
+Søgninger sendes til Transitous. Gemte rejser og seneste steder bliver på telefonen.
