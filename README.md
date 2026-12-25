@@ -8,7 +8,7 @@ Et uofficielt tool til Light Phone III, der finder rejser og afgange i Danmark.
 - Gem en rejse eller et stop med dit eget navn, f.eks. "Arbejde", og vend rejsen med ét tryk
 - Se afgange fra et stop
 
-Toolet er ikke bygget eller afprøvet på en telefon endnu.
+Toolet er kun kørt i en simuleret telefon indtil videre, ikke på en rigtig Light Phone.
 
 ## Data
 
