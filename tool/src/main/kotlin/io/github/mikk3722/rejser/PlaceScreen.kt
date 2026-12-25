@@ -65,7 +65,7 @@ class PlaceScreen(
     override fun createViewModel() =
         PlaceViewModel(Store(lightContext.dataStore), travelSource, stopsOnly)
 
-    private val prompt = if (stopsOnly) "Søg stoppested" else "Søg stop eller adresse"
+    private val prompt = if (stopsOnly) texts.searchStop else texts.searchPlace
 
     private fun openSearch() = editText(
         title = prompt,
@@ -89,9 +89,9 @@ class PlaceScreen(
             ),
         ) {
             when (val state = results) {
-                Load.Busy -> Message("Søger…")
+                Load.Busy -> Message(texts.searching)
                 is Load.Failed -> Message(state.message)
-                is Load.Done if state.value.isEmpty() -> Message("Ingen steder fundet.")
+                is Load.Done if state.value.isEmpty() -> Message(texts.noPlaces)
                 is Load.Done -> ScrollList { Places(state.value) }
                 null -> ScrollList {
                     Row2(prompt, null, onClick = ::openSearch)
@@ -104,7 +104,7 @@ class PlaceScreen(
     @Composable
     private fun Places(places: List<Place>) {
         places.forEach { place ->
-            Row2(place.name, place.detail) {
+            Row2(place.name, place.description) {
                 viewModel.pick(place) { goBack(place) }
             }
         }

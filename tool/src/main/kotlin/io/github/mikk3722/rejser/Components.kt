@@ -49,7 +49,7 @@ fun ToolPage(
         Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
             LightTopBar(
                 leftButton = onBack?.let {
-                    LightBarButton.LightIcon(LightIcons.BACK, onClick = it, contentDescription = "Tilbage")
+                    LightBarButton.LightIcon(LightIcons.BACK, onClick = it, contentDescription = texts.back)
                 },
                 center = LightTopBarCenter.Text(title),
                 rightButton = rightButton,
@@ -61,11 +61,22 @@ fun ToolPage(
     }
 }
 
-fun saveButton(isSaved: Boolean, onSave: () -> Unit, onForget: () -> Unit) = LightBarButton.LightIcon(
-    if (isSaved) LightIcons.STAR else LightIcons.STAR_OUTLINE,
-    onClick = if (isSaved) onForget else onSave,
-    contentDescription = if (isSaved) "Fjern fra forsiden" else "Gem på forsiden",
+/** An empty star makes a favourite in one tap. A full one opens it to rename, move or remove. */
+fun starButton(isFavourite: Boolean, onAdd: () -> Unit, onEdit: () -> Unit) = LightBarButton.LightIcon(
+    if (isFavourite) LightIcons.STAR else LightIcons.STAR_OUTLINE,
+    onClick = if (isFavourite) onEdit else onAdd,
+    contentDescription = if (isFavourite) texts.editFavourite else texts.addFavourite,
 )
+
+@Composable
+fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
+    LightText(
+        text = text,
+        variant = LightTextVariant.Copy,
+        underline = selected,
+        modifier = Modifier.lightClickable(onClick = onClick).padding(vertical = 0.5f.gridUnitsAsDp()),
+    )
+}
 
 @Composable
 fun ColumnScope.ScrollList(content: @Composable ColumnScope.() -> Unit) {
@@ -86,6 +97,10 @@ fun ColumnScope.Message(text: String) {
         )
     }
 }
+
+@Composable
+fun Heading(text: String) =
+    LightText(text, LightTextVariant.Fine, Modifier.padding(bottom = 0.5f.gridUnitsAsDp()))
 
 /** Two lines of text, the usual row of the tool. */
 @Composable

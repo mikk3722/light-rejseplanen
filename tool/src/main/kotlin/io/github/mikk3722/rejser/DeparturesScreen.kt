@@ -5,7 +5,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
-import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
 
@@ -21,34 +20,31 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
 
     override fun createViewModel() = DeparturesViewModel(Store(lightContext.dataStore), travelSource, stop)
 
-    private fun save() = editText(
-        title = "Gem som",
-        text = stop.name,
-        singleLine = true,
-        submitLabel = "GEM",
-    ) { result -> if (result is LightTextEditResult.Submitted) viewModel.save(result.text) }
-
     @Composable
     override fun Content() {
         val content by viewModel.content.collectAsState()
-        val saved by viewModel.saved.collectAsState()
+        val favourite by viewModel.favourite.collectAsState()
 
         ToolPage(
-            title = saved?.title ?: stop.name,
+            title = favourite?.title ?: stop.name,
             onBack = { goBack() },
-            rightButton = saveButton(saved != null, onSave = ::save, viewModel::forget),
+            rightButton = starButton(
+                isFavourite = favourite != null,
+                onAdd = viewModel::addFavourite,
+                onEdit = { favourite?.let { chosen -> navigateTo({ FavouriteScreen(it, chosen) }) } },
+            ),
             bottomItems = listOf(
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
                     onClick = { viewModel.load() },
-                    contentDescription = "Opdater",
+                    contentDescription = texts.refresh,
                 ),
             ),
         ) {
             when (val state = content) {
-                Load.Busy -> Message("Henter afgange…")
+                Load.Busy -> Message(texts.findingDepartures)
                 is Load.Failed -> Message(state.message)
-                is Load.Done if state.value.isEmpty() -> Message("Ingen afgange fundet.")
+                is Load.Done if state.value.isEmpty() -> Message(texts.noDepartures)
                 is Load.Done -> ScrollList {
                     state.value.forEach { departure ->
                         Row2(

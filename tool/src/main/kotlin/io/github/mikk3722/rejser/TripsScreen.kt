@@ -6,11 +6,8 @@ import androidx.compose.runtime.getValue
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
-import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
@@ -40,28 +37,25 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
 
     override fun createViewModel() = TripsViewModel(Store(lightContext.dataStore), travelSource, first)
 
-    private fun save(name: String) = editText(
-        title = "Gem som",
-        text = name,
-        singleLine = true,
-        submitLabel = "GEM",
-    ) { result -> if (result is LightTextEditResult.Submitted) viewModel.save(result.text) }
-
     @Composable
     override fun Content() {
         val content by viewModel.content.collectAsState()
         val query by viewModel.query.collectAsState()
-        val saved by viewModel.saved.collectAsState()
+        val favourite by viewModel.favourite.collectAsState()
 
         ToolPage(
-            title = saved?.title ?: query.to.name,
+            title = favourite?.title ?: query.to.name,
             onBack = { goBack() },
-            rightButton = saveButton(saved != null, onSave = { save(query.to.name) }, viewModel::forget),
+            rightButton = starButton(
+                isFavourite = favourite != null,
+                onAdd = viewModel::addFavourite,
+                onEdit = { favourite?.let { chosen -> navigateTo({ FavouriteScreen(it, chosen) }) } },
+            ),
             bottomItems = listOf(
                 LightBarButton.LightIcon(
                     LightIcons.REVERSE_ORDER,
                     onClick = viewModel::turnAround,
-                    contentDescription = "Modsat vej",
+                    contentDescription = texts.turnAround,
                 ),
                 LightBarButton.Text(query.time.shortLabel()) {
                     navigateTo({ TimeScreen(it, query.time) }, viewModel::setTime)
@@ -69,19 +63,19 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
                     onClick = { viewModel.load() },
-                    contentDescription = "Opdater",
+                    contentDescription = texts.refresh,
                 ),
             ),
         ) {
             when (val state = content) {
-                Load.Busy -> Message("Finder rejser…")
+                Load.Busy -> Message(texts.findingTrips)
                 is Load.Failed -> Message(state.message)
-                is Load.Done if state.value.trips.isEmpty() -> Message("Ingen rejser fundet.")
+                is Load.Done if state.value.trips.isEmpty() -> Message(texts.noTrips)
                 is Load.Done -> ScrollList {
                     if (query.time.at != null) {
-                        LightText(query.time.label(LocalDate.now(DANISH_TIME)), LightTextVariant.Fine)
+                        Heading(query.time.label(LocalDate.now(DANISH_TIME)))
                     }
-                    state.value.earlier?.let { Row2("Tidligere", null) { viewModel.load(it) } }
+                    state.value.earlier?.let { Row2(texts.earlier, null) { viewModel.load(it) } }
                     state.value.trips.forEach { trip ->
                         Row2(
                             main = "${trip.departure.label()} – ${trip.arrival.label()}",
@@ -89,7 +83,7 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
                             strikethrough = trip.cancelled,
                         ) { navigateTo({ TripScreen(it, trip) }) }
                     }
-                    state.value.later?.let { Row2("Senere", null) { viewModel.load(it) } }
+                    state.value.later?.let { Row2(texts.later, null) { viewModel.load(it) } }
                 }
             }
         }
@@ -118,7 +112,7 @@ class TripScreen(sealedActivity: SealedLightActivity, private val trip: Trip) :
                     )
                 }
                 val end = trip.legs.last().to
-                Row2("${end.time.label()} ${end.name}", "Fremme")
+                Row2("${end.time.label()} ${end.name}", texts.arrived)
             }
         }
     }

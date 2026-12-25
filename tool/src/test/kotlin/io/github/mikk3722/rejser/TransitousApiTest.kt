@@ -28,10 +28,11 @@ class TransitousApiTest {
     @Test
     fun `reads stops and addresses`() = runBlocking {
         val places = api(fixture("geocode.json")).searchPlaces("roskilde", stopsOnly = true)
-        assertEquals(roskilde.copy(detail = "Tog, Bus · Roskilde Kommune"), places.first())
+        assertEquals(roskilde.id, places.first().id)
+        assertEquals("Tog, Bus · Roskilde Kommune", places.first().description)
         val found = places.last()
         assertEquals("Nørrebrogade 200", found.name)
-        assertEquals("Adresse eller sted · Københavns Kommune", found.detail)
+        assertEquals("Adresse eller sted · Københavns Kommune", found.description)
         assertTrue(Regex("""55\.\d+,12\.\d+""").matches(found.id), found.id)
         assertEquals("STOP", requests.single().url.parameters["type"])
         assertTrue("github.com" in requests.single().headers["User-Agent"]!!)
@@ -80,6 +81,23 @@ class TransitousApiTest {
         assertEquals("spor 1", ride.stops.last().describe(null))
         val now = LocalDateTime.of(2026, 12, 25, 21, 54, 30)
         assertEquals("Viby Sjælland St.", ride.stops.last { it.isPassed(now) }.name)
+    }
+
+    @Test
+    fun `follows the chosen language`() = runBlocking {
+        try {
+            language = Language.ENGLISH
+            val places = api(fixture("geocode.json")).searchPlaces("roskilde", stopsOnly = true)
+            assertEquals("en", requests.single().url.parameters["language"])
+            assertEquals("Train, Bus · Roskilde Kommune", places.first().description)
+            val trip = api(fixture("plan.json")).trips(TripQuery(roskilde, address)).trips.first()
+            assertEquals("46 min · 1 change · RE 2558, M3", trip.summary())
+            val time = TripTime(LocalDateTime.of(2026, 12, 28, 8, 0), arriveBy = true)
+            assertEquals("Arrive Mon 28 Dec 08:00", time.label(LocalDate.of(2026, 12, 25)))
+            assertEquals("Arrive tomorrow 08:00", time.label(LocalDate.of(2026, 12, 27)))
+        } finally {
+            language = Language.DANISH
+        }
     }
 
     @Test

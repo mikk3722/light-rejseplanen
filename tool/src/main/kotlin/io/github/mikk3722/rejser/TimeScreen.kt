@@ -14,10 +14,7 @@ import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
 import com.thelightphone.sdk.ui.LightBarButton
-import com.thelightphone.sdk.ui.LightText
-import com.thelightphone.sdk.ui.LightTextVariant
 import com.thelightphone.sdk.ui.gridUnitsAsDp
-import com.thelightphone.sdk.ui.lightClickable
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -42,17 +39,17 @@ class TimeScreen(sealedActivity: SealedLightActivity, current: TripTime) :
     @Composable
     override fun Content() {
         ToolPage(
-            title = "Tid",
+            title = texts.time,
             onBack = { goBack() },
-            bottomItems = listOf(LightBarButton.Text("VÆLG") { goBack(chosen()) }),
+            bottomItems = listOf(LightBarButton.Text(texts.choose) { goBack(chosen()) }),
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 2f.gridUnitsAsDp()),
             ) {
-                Choice("Nu", selected = false) { goBack(TripTime.NOW) }
-                Choice("Afgang", selected = !arriveBy) { arriveBy = false }
-                Choice("Ankomst", selected = arriveBy) { arriveBy = true }
+                Choice(texts.now, selected = false) { goBack(TripTime.NOW) }
+                Choice(texts.departure, selected = !arriveBy) { arriveBy = false }
+                Choice(texts.arrival, selected = arriveBy) { arriveBy = true }
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Row(Modifier.padding(horizontal = 1f.gridUnitsAsDp())) {
@@ -83,14 +80,4 @@ class TimeScreen(sealedActivity: SealedLightActivity, current: TripTime) :
             }
         }
     }
-}
-
-@Composable
-private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
-    LightText(
-        text = text,
-        variant = LightTextVariant.Copy,
-        underline = selected,
-        modifier = Modifier.lightClickable(onClick = onClick).padding(0.5f.gridUnitsAsDp()),
-    )
 }

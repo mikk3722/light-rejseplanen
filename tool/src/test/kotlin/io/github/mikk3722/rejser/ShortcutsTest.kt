@@ -1,5 +1,6 @@
 package io.github.mikk3722.rejser
 
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -24,5 +25,21 @@ class ShortcutsTest {
         assertEquals(saved, saved.used(toWork))
         assertEquals(emptyList(), saved.forget(toWork).saved)
         assertEquals(null, saved.find(Shortcut(work, home)))
+    }
+
+    @Test
+    fun `renaming keeps the place, and moving puts it first`() {
+        val both = Shortcuts().save(Shortcut(home)).save(toWork)
+        assertEquals(listOf("Hjem", "Nørreport St."), both.save(Shortcut(home).named(" Hjem ")).saved.map { it.title })
+        assertEquals(listOf(toWork, Shortcut(home)), both.moveToTop(toWork).saved)
+        assertEquals(toWork, toWork.named("Arbejde").named("Nørreport St."))
+    }
+
+    @Test
+    fun `reads what earlier versions saved`() {
+        val saved = """{"from":{"id":"1","name":"Roskilde St.","detail":"Tog, Bus · Roskilde Kommune"},"label":"Hjem"}"""
+        val shortcut = Json.decodeFromString(Shortcut.serializer(), saved)
+        assertEquals("Hjem", shortcut.title)
+        assertEquals("Tog, Bus · Roskilde Kommune", shortcut.from.description)
     }
 }

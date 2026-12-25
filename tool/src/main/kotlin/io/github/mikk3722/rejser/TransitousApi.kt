@@ -64,7 +64,7 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
         call("v6/trip", ItineraryDto.serializer()) {
             put("tripId", id)
             put("detailedLegs", "false")
-        }.toRide() ?: throw TravelException("Der er ingen oplysninger om denne tur.")
+        }.toRide() ?: throw TravelException(texts.noRide)
 
     private suspend fun <T> call(
         path: String,
@@ -73,25 +73,25 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
     ): T = withContext(Dispatchers.IO) {
         val (status, body) = try {
             val response = client.get("$BASE_URL/$path") {
-                (buildMap(params) + ("language" to "da")).forEach { (name, value) -> parameter(name, value) }
+                (buildMap(params) + ("language" to language.code)).forEach { (name, value) -> parameter(name, value) }
             }
             response.status.value to response.bodyAsText()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw TravelException("Ingen forbindelse. Tjek nettet og prøv igen.")
+            throw TravelException(texts.offline)
         }
         when (status) {
             in 200..299 -> runCatching { json.decodeFromString(serializer, body) }
-                .getOrElse { throw TravelException("Svaret kunne ikke læses.") }
-            404 -> throw TravelException("Det findes ikke længere. Søg igen.")
-            429 -> throw TravelException("For mange søgninger lige nu. Vent lidt og prøv igen.")
-            else -> throw TravelException("Tjenesten svarede med en fejl ($status).")
+                .getOrElse { throw TravelException(texts.unreadable) }
+            404 -> throw TravelException(texts.gone)
+            429 -> throw TravelException(texts.tooMany)
+            else -> throw TravelException(texts.serviceError(status))
         }
     }
 
     private companion object {
         const val BASE_URL = "https://api.transitous.org/api"
-        const val USER_AGENT = "Rejser/0.2.0 (https://github.com/mikk3722/light-rejseplanen)"
+        const val USER_AGENT = "Rejseplan/0.3.0 (https://github.com/mikk3722/light-rejseplanen)"
     }
 }

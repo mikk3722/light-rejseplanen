@@ -32,31 +32,31 @@ class NewTripScreen(sealedActivity: SealedLightActivity) :
     override fun createViewModel() = NewTripViewModel()
 
     // Choosing where from goes straight on to where to, the first time.
-    private fun pickFrom() = navigateTo({ PlaceScreen(it, "Fra", stopsOnly = false) }) { place ->
+    private fun pickFrom() = navigateTo({ PlaceScreen(it, texts.from, stopsOnly = false) }) { place ->
         viewModel.setFrom(place)
         if (viewModel.trip.value.to == null) pickTo()
     }
 
     private fun pickTo() =
-        navigateTo({ PlaceScreen(it, "Til", stopsOnly = false) }, viewModel::setTo)
+        navigateTo({ PlaceScreen(it, texts.to, stopsOnly = false) }, viewModel::setTo)
 
     @Composable
     override fun Content() {
         val trip by viewModel.trip.collectAsState()
 
         ToolPage(
-            title = "Ny rejse",
+            title = texts.newTripTitle,
             onBack = { goBack() },
             bottomItems = listOf(
                 trip.query?.let { query ->
-                    LightBarButton.Text("FIND REJSE") { navigateTo({ TripsScreen(it, query) }) }
+                    LightBarButton.Text(texts.findTrip) { navigateTo({ TripsScreen(it, query) }) }
                 },
             ),
         ) {
             ScrollList {
-                Row2(trip.from?.name ?: "Vælg sted", "Fra", onClick = ::pickFrom)
-                Row2(trip.to?.name ?: "Vælg sted", "Til", onClick = ::pickTo)
-                Row2(trip.time.label(LocalDate.now(DANISH_TIME)), "Tid") {
+                Row2(trip.from?.name ?: texts.pickPlace, texts.from, onClick = ::pickFrom)
+                Row2(trip.to?.name ?: texts.pickPlace, texts.to, onClick = ::pickTo)
+                Row2(trip.time.label(LocalDate.now(DANISH_TIME)), texts.time) {
                     navigateTo({ TimeScreen(it, trip.time) }, viewModel::setTime)
                 }
             }

@@ -15,7 +15,17 @@ class Store(private val data: DataStore<Preferences>) {
     val shortcuts: Flow<Shortcuts> = data.data.map(::read)
     val recentPlaces: Flow<List<Place>> = data.data.map { decode(it[PLACES], PLACE_LIST) }
 
+    val language: Flow<Language> = data.data.map { saved ->
+        Language.entries.firstOrNull { it.code == saved[LANGUAGE] } ?: Language.DANISH
+    }
+
+    suspend fun setLanguage(language: Language) {
+        data.edit { it[LANGUAGE] = language.code }
+    }
+
     suspend fun save(shortcut: Shortcut) = change { it.save(shortcut) }
+
+    suspend fun moveToTop(shortcut: Shortcut) = change { it.moveToTop(shortcut) }
 
     suspend fun forget(shortcut: Shortcut) = change { it.forget(shortcut) }
 
@@ -46,6 +56,7 @@ class Store(private val data: DataStore<Preferences>) {
         const val MAX_PLACES = 10
         val SAVED = stringPreferencesKey("saved")
         val RECENT = stringPreferencesKey("recent")
+        val LANGUAGE = stringPreferencesKey("language")
         val PLACES = stringPreferencesKey("recent_places")
         val SHORTCUT_LIST = ListSerializer(Shortcut.serializer())
         val PLACE_LIST = ListSerializer(Place.serializer())

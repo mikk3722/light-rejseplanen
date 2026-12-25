@@ -47,23 +47,17 @@ abstract class LoadingViewModel<T> : LightViewModel<Unit>() {
     }
 }
 
-/** What the trip list and the departure list share: being remembered and saved on the front page. */
+/** What the trip list and the departure list share: being remembered and made a favourite. */
 abstract class ShortcutViewModel<T>(private val store: Store, first: Shortcut) : LoadingViewModel<T>() {
     protected val shortcut = MutableStateFlow(first)
 
-    /** The saved shortcut for what is shown, or null when it isn't saved. */
-    val saved: StateFlow<Shortcut?> = combine(store.shortcuts, shortcut) { all, shown -> all.find(shown) }
+    /** The favourite for what is shown, or null when it isn't one. */
+    val favourite: StateFlow<Shortcut?> = combine(store.shortcuts, shortcut) { all, shown -> all.find(shown) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     override suspend fun onLoaded() = store.used(shortcut.value)
 
-    fun save(label: String) {
-        val default = shortcut.value.title
-        val named = shortcut.value.copy(label = label.trim().takeIf { it.isNotEmpty() && it != default })
-        viewModelScope.launch { store.save(named) }
-    }
-
-    fun forget() {
-        viewModelScope.launch { store.forget(shortcut.value) }
+    fun addFavourite() {
+        viewModelScope.launch { store.save(shortcut.value) }
     }
 }

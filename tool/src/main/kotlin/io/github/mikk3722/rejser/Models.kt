@@ -18,7 +18,16 @@ data class Place(
     val name: String,
     val isStop: Boolean = true,
     val detail: String? = null,
-)
+    val kinds: List<PlaceKind> = emptyList(),
+) {
+    /** "Tog, Bus · Roskilde Kommune" */
+    val description: String
+        get() = listOfNotNull(kinds.joinToString(", ", transform = texts::kind).ifEmpty { null }, detail)
+            .joinToString(" · ")
+}
+
+/** What a place is, or what stops there. */
+enum class PlaceKind { ADDRESS, TRAIN, S_TRAIN, METRO, LIGHT_RAIL, BUS, FERRY }
 
 data class TripQuery(
     val from: Place,
@@ -172,24 +181,22 @@ internal fun List<MatchDto>.toPlaces(): List<Place> = map { match ->
         id = if (isStop) match.id else "${match.lat},${match.lon}",
         name = match.name,
         isStop = isStop,
-        detail = listOfNotNull(
-            if (isStop) match.modes.describeModes() else "Adresse eller sted",
-            match.areas.firstOrNull { it.default }?.name,
-        ).joinToString(" · "),
+        detail = match.areas.firstOrNull { it.default }?.name,
+        kinds = if (isStop) match.modes.toKinds() else listOf(PlaceKind.ADDRESS),
     )
 }
 
-private fun List<String>.describeModes(): String? = mapNotNull {
+private fun List<String>.toKinds(): List<PlaceKind> = mapNotNull {
     when (it) {
-        "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL" -> "Tog"
-        "SUBURBAN" -> "S-tog"
-        "SUBWAY" -> "Metro"
-        "TRAM" -> "Letbane"
-        "BUS", "COACH" -> "Bus"
-        "FERRY" -> "Færge"
+        "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL" -> PlaceKind.TRAIN
+        "SUBURBAN" -> PlaceKind.S_TRAIN
+        "SUBWAY" -> PlaceKind.METRO
+        "TRAM" -> PlaceKind.LIGHT_RAIL
+        "BUS", "COACH" -> PlaceKind.BUS
+        "FERRY" -> PlaceKind.FERRY
         else -> null
     }
-}.distinct().joinToString(", ").ifEmpty { null }
+}.distinct()
 
 internal fun PlanDto.toPage(query: TripQuery): TripPage = TripPage(
     trips = (direct + itineraries)

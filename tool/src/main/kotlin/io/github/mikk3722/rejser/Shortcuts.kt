@@ -11,22 +11,31 @@ data class Shortcut(val from: Place, val to: Place? = null, val label: String? =
 
     val detail: String
         get() = when {
-            to == null -> if (label == null) "Afgange" else "Afgange fra ${from.name}"
-            label == null -> "fra ${from.name}"
+            to == null -> if (label == null) texts.departures else texts.departuresFrom(from.name)
+            label == null -> texts.from(from.name)
             else -> "${from.name} – ${to.name}"
         }
+
+    /** An empty name, or the one it would have anyway, takes the label away. */
+    fun named(name: String): Shortcut {
+        val plain = copy(label = null)
+        return plain.copy(label = name.trim().takeIf { it.isNotEmpty() && it != plain.title })
+    }
 
     fun sameAs(other: Shortcut) = from.id == other.from.id && to?.id == other.to?.id
 }
 
-/** The saved ones in the order they were saved, and the latest used that aren't saved. */
+/** The favourites in the order the user has given them, and the latest used that aren't saved. */
 data class Shortcuts(val saved: List<Shortcut> = emptyList(), val recent: List<Shortcut> = emptyList()) {
     fun find(shortcut: Shortcut): Shortcut? = saved.firstOrNull { it.sameAs(shortcut) }
 
+    /** Adds a favourite at the end, or replaces the one there is. */
     fun save(shortcut: Shortcut) = Shortcuts(
-        saved = saved.filterNot { it.sameAs(shortcut) } + shortcut,
+        saved = if (find(shortcut) == null) saved + shortcut else saved.map { if (it.sameAs(shortcut)) shortcut else it },
         recent = recent.filterNot { it.sameAs(shortcut) },
     )
+
+    fun moveToTop(shortcut: Shortcut) = copy(saved = saved.sortedByDescending { it.sameAs(shortcut) })
 
     fun forget(shortcut: Shortcut) = copy(saved = saved.filterNot { it.sameAs(shortcut) })
 

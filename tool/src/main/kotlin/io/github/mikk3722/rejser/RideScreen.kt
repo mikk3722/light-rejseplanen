@@ -46,11 +46,11 @@ class RideScreen(sealedActivity: SealedLightActivity, private val ref: RideRef) 
             rightButton = LightBarButton.LightIcon(
                 LightIcons.REFRESH,
                 onClick = { viewModel.load() },
-                contentDescription = "Opdater",
+                contentDescription = texts.refresh,
             ),
         ) {
             when (val state = content) {
-                Load.Busy -> Message("Henter stop…")
+                Load.Busy -> Message(texts.findingStops)
                 is Load.Failed -> Message(state.message)
                 is Load.Done -> Stops(state.value, Modifier.weight(1f))
             }
@@ -77,8 +77,8 @@ class RideScreen(sealedActivity: SealedLightActivity, private val ref: RideRef) 
                     main = "${stop.time.label()} ${stop.name}",
                     detail = stop.describe(
                         role = when (stop.id) {
-                            ref.boardAt -> "Du står på"
-                            ref.leaveAt -> "Du står af"
+                            ref.boardAt -> texts.getOnHere
+                            ref.leaveAt -> texts.getOffHere
                             else -> null
                         },
                     ),
