@@ -27,10 +27,10 @@ class TransitousApiTest {
     @Test
     fun `reads stops and addresses`() = runBlocking {
         val places = api(fixture("geocode.json")).searchPlaces("roskilde", stopsOnly = true)
-        assertEquals(roskilde.copy(area = "Roskilde Kommune"), places.first())
+        assertEquals(roskilde.copy(detail = "Tog, Bus · Roskilde Kommune"), places.first())
         val found = places.last()
         assertEquals("Nørrebrogade 200", found.name)
-        assertEquals("Københavns Kommune", found.area)
+        assertEquals("Adresse eller sted · Københavns Kommune", found.detail)
         assertTrue(Regex("""55\.\d+,12\.\d+""").matches(found.id), found.id)
         assertEquals("STOP", requests.single().url.parameters["type"])
         assertTrue("github.com" in requests.single().headers["User-Agent"]!!)
@@ -54,6 +54,7 @@ class TransitousApiTest {
         assertEquals("20:23 (+2)", trip.departure.label())
         assertEquals("46 min · 1 skift · RE 2558, M3", trip.summary())
         assertEquals("Gå til København H (Metro)", trip.legs[1].describe())
+        assertEquals("M3 via Frederiksberg · af 21:04 Nørrebros Runddel St. (Metro)", trip.legs[2].describe())
         assertEquals("Gå til Nørrebrogade 200", trip.legs.last().describe())
         assertEquals("Skift", page.trips[1].legs[1].describe())
         assertEquals("LATER|1798228740", page.later)

@@ -49,7 +49,7 @@ internal fun Trip.summary(): String = listOfNotNull(
 
 internal fun Leg.describe(): String {
     if (isWalk) return if (from.name == to.name) "Skift" else "Gå til ${to.name}"
-    val ride = listOfNotNull(name, direction?.let { "mod $it" }).joinToString(" ")
+    val ride = listOfNotNull(name, direction?.let { if (it.startsWith("via ")) it else "mod $it" }).joinToString(" ")
     return listOfNotNull(
         "Aflyst".takeIf { cancelled },
         ride,

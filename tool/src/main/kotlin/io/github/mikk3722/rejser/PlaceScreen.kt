@@ -104,7 +104,7 @@ class PlaceScreen(
     @Composable
     private fun Places(places: List<Place>) {
         places.forEach { place ->
-            Row2(place.name, if (place.isStop) place.area else listOfNotNull("Adresse eller sted", place.area).joinToString(" · ")) {
+            Row2(place.name, place.detail) {
                 viewModel.pick(place) { goBack(place) }
             }
         }

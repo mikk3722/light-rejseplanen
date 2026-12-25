@@ -10,14 +10,14 @@ import java.time.ZoneId
 
 /**
  * A stop, address or point of interest. [id] is what Transitous takes as a place: a stop id, or
- * "latitude,longitude" for everything else. [area] tells places with the same name apart.
+ * "latitude,longitude" for everything else. [detail] tells places with the same name apart.
  */
 @Serializable
 data class Place(
     val id: String,
     val name: String,
     val isStop: Boolean = true,
-    val area: String? = null,
+    val detail: String? = null,
 )
 
 data class TripQuery(
@@ -77,6 +77,7 @@ internal data class MatchDto(
     val lat: Double,
     val lon: Double,
     val areas: List<AreaDto> = emptyList(),
+    val modes: List<String> = emptyList(),
 )
 
 @Serializable
@@ -136,9 +137,24 @@ internal fun List<MatchDto>.toPlaces(): List<Place> = map { match ->
         id = if (isStop) match.id else "${match.lat},${match.lon}",
         name = match.name,
         isStop = isStop,
-        area = match.areas.firstOrNull { it.default }?.name,
+        detail = listOfNotNull(
+            if (isStop) match.modes.describeModes() else "Adresse eller sted",
+            match.areas.firstOrNull { it.default }?.name,
+        ).joinToString(" · "),
     )
 }
+
+private fun List<String>.describeModes(): String? = mapNotNull {
+    when (it) {
+        "HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_RAIL" -> "Tog"
+        "SUBURBAN" -> "S-tog"
+        "SUBWAY" -> "Metro"
+        "TRAM" -> "Letbane"
+        "BUS", "COACH" -> "Bus"
+        "FERRY" -> "Færge"
+        else -> null
+    }
+}.distinct().joinToString(", ").ifEmpty { null }
 
 internal fun PlanDto.toPage(query: TripQuery): TripPage = TripPage(
     trips = (direct + itineraries)
