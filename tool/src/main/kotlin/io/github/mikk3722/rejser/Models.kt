@@ -5,6 +5,8 @@ import java.time.Duration
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import kotlin.math.cos
+import kotlin.math.hypot
 
 // ---- What the tool works with ----
 
@@ -119,6 +121,8 @@ internal data class AreaDto(val name: String, val default: Boolean = false)
 
 @Serializable
 internal data class PlanDto(
+    val from: PlaceDto = PlaceDto(),
+    val to: PlaceDto = PlaceDto(),
     val direct: List<ItineraryDto> = emptyList(),
     val itineraries: List<ItineraryDto> = emptyList(),
     val previousPageCursor: String = "",
@@ -150,6 +154,8 @@ internal data class LegDto(
 internal data class PlaceDto(
     val name: String = "",
     val stopId: String? = null,
+    val lat: Double = 0.0,
+    val lon: Double = 0.0,
     val track: String? = null,
     val arrival: String? = null,
     val scheduledArrival: String? = null,
@@ -200,12 +206,24 @@ private fun List<String>.toKinds(): List<PlaceKind> = mapNotNull {
 
 internal fun PlanDto.toPage(query: TripQuery): TripPage = TripPage(
     trips = (direct + itineraries)
-        .filter { it.legs.isNotEmpty() }
+        .filter { it.legs.isNotEmpty() && !isBackwards(it) }
         .map { itinerary -> Trip(itinerary.legs.map { it.toLeg(query) }) }
+        // With slowDirect, the fast direct ones are there twice.
+        .distinctBy { trip -> trip.rides.map { it.rideId } }
         .sortedBy { it.departure.actual },
     earlier = previousPageCursor.ifEmpty { null },
     later = nextPageCursor.ifEmpty { null },
 )
+
+/** With slowDirect and arriveBy, Transitous also answers with trains going the opposite way. */
+private fun PlanDto.isBackwards(itinerary: ItineraryDto): Boolean {
+    val start = itinerary.legs.first().from
+    return start.distanceTo(to) < start.distanceTo(from)
+}
+
+/** Good enough to tell which of two places is nearest. */
+private fun PlaceDto.distanceTo(other: PlaceDto) =
+    hypot(lat - other.lat, (lon - other.lon) * cos(Math.toRadians(lat)))
 
 private fun LegDto.toLeg(query: TripQuery) = Leg(
     name = displayName.orEmpty(),

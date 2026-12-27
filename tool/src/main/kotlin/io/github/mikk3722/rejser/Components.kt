@@ -1,5 +1,6 @@
 package io.github.mikk3722.rejser
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,11 +8,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextAlign
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightBottomBar
@@ -28,6 +31,11 @@ import com.thelightphone.sdk.ui.LightTopBarButton
 import com.thelightphone.sdk.ui.LightTopBarCenter
 import com.thelightphone.sdk.ui.gridUnitsAsDp
 import com.thelightphone.sdk.ui.lightClickable
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+// What is shown is dimmed while a newer answer is on its way.
+private const val REFRESHING_ALPHA = 0.5f
 
 /** The state of a list that is fetched from the network. */
 sealed interface Load<out T> {
@@ -79,9 +87,19 @@ fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun ColumnScope.ScrollList(content: @Composable ColumnScope.() -> Unit) {
+fun ColumnScope.ScrollList(
+    refreshing: Boolean = false,
+    scrollState: ScrollState = rememberScrollState(),
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     LightScrollView(
-        modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 1f.gridUnitsAsDp()),
+        modifier = modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(start = 1f.gridUnitsAsDp())
+            .alpha(if (refreshing) REFRESHING_ALPHA else 1f),
+        scrollState = scrollState,
         content = content,
     )
 }
@@ -95,6 +113,18 @@ fun ColumnScope.Message(text: String) {
             align = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 2f.gridUnitsAsDp()),
         )
+    }
+}
+
+/** Calls [row] for each item, with the day above the first one of every day but today. */
+@Composable
+fun <T> ByDay(items: List<T>, time: (T) -> LocalDateTime, row: @Composable (T) -> Unit) {
+    val today = LocalDate.now(DANISH_TIME)
+    items.forEachIndexed { index, item ->
+        val day = time(item).toLocalDate()
+        val before = if (index == 0) today else time(items[index - 1]).toLocalDate()
+        if (day != before) Heading(dayLabel(day, today).uppercase())
+        row(item)
     }
 }
 

@@ -3,6 +3,7 @@ package io.github.mikk3722.rejser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
@@ -74,8 +75,12 @@ class PlaceScreen(
         submitIcon = LightIcons.SEARCH,
     ) { result -> if (result is LightTextEditResult.Submitted) viewModel.search(result.text) }
 
+    // One of these can follow right after another. Without the key it would show the places of the first.
     @Composable
-    override fun Content() {
+    override fun Content() = key(this) { Page() }
+
+    @Composable
+    private fun Page() {
         val results by viewModel.results.collectAsState()
         val recent by viewModel.recent.collectAsState()
 

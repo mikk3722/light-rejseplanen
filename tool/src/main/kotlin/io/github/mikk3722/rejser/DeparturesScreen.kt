@@ -23,6 +23,7 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
     @Composable
     override fun Content() {
         val content by viewModel.content.collectAsState()
+        val refreshing by viewModel.refreshing.collectAsState()
         val favourite by viewModel.favourite.collectAsState()
 
         ToolPage(
@@ -36,7 +37,7 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
             bottomItems = listOf(
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
-                    onClick = { viewModel.load() },
+                    onClick = { viewModel.refresh() },
                     contentDescription = texts.refresh,
                 ),
             ),
@@ -45,8 +46,8 @@ class DeparturesScreen(sealedActivity: SealedLightActivity, private val stop: Pl
                 Load.Busy -> Message(texts.findingDepartures)
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.isEmpty() -> Message(texts.noDepartures)
-                is Load.Done -> ScrollList {
-                    state.value.forEach { departure ->
+                is Load.Done -> ScrollList(refreshing) {
+                    ByDay(state.value, { it.time.planned }) { departure ->
                         Row2(
                             main = "${departure.time.label()} ${departure.line}",
                             detail = departure.describe(),

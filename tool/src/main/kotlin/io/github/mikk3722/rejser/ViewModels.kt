@@ -16,10 +16,14 @@ private const val STALE_MS = 60_000L
 /** Loads something from the network, and again when it has gone old. */
 abstract class LoadingViewModel<T> : LightViewModel<Unit>() {
     val content = MutableStateFlow<Load<T>>(Load.Busy)
+
+    /** True while [content] is shown but a newer answer is on its way. */
+    val refreshing = MutableStateFlow(false)
     private var loading: Job? = null
     private var loadedAt: Long? = null
+    private var cursor: String? = null
 
-    /** [cursor] is where to continue from, or null for the newest. */
+    /** [cursor] is where to continue from, or null for the first page. */
     protected abstract suspend fun fetch(cursor: String?): T
 
     protected open suspend fun onLoaded() = Unit
@@ -27,12 +31,21 @@ abstract class LoadingViewModel<T> : LightViewModel<Unit>() {
     // Also called when the phone wakes with the tool open, where old times would mislead.
     override fun onScreenShow(screen: SimpleLightScreen<Unit>) {
         val age = loadedAt?.let { System.currentTimeMillis() - it }
-        if (loading?.isActive != true && (age == null || age > STALE_MS)) load()
+        if (loading?.isActive != true && (age == null || age > STALE_MS)) refresh()
     }
 
+    /** Shows something else, so what was there goes away at once. */
     fun load(cursor: String? = null) {
-        loading?.cancel()
+        this.cursor = cursor
         content.value = Load.Busy
+        refresh()
+    }
+
+    /** Gets the same page again. What is shown stays until the answer is there, so the screen doesn't blink. */
+    fun refresh() {
+        loading?.cancel()
+        if (content.value is Load.Failed) content.value = Load.Busy
+        refreshing.value = content.value is Load.Done
         loading = viewModelScope.launch {
             content.value = try {
                 val result = fetch(cursor)
@@ -43,6 +56,7 @@ abstract class LoadingViewModel<T> : LightViewModel<Unit>() {
                 loadedAt = null
                 Load.Failed(e.message.orEmpty())
             }
+            refreshing.value = false
         }
     }
 }

@@ -1,5 +1,6 @@
 package io.github.mikk3722.rejser
 
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,18 +16,37 @@ class TripsViewModel(store: Store, private val source: TravelSource, first: Trip
     ShortcutViewModel<TripPage>(store, Shortcut(first.from, first.to)) {
     val query = MutableStateFlow(first)
 
+    /** The trips closest to what was asked for are last when looking back in time. */
+    var startAtEnd = first.time.arriveBy
+        private set
+
     override suspend fun fetch(cursor: String?) = source.trips(query.value, cursor)
+
+    fun showEarlier(cursor: String) {
+        startAtEnd = true
+        load(cursor)
+    }
+
+    fun showLater(cursor: String) {
+        startAtEnd = false
+        load(cursor)
+    }
+
+    private fun showFirst() {
+        startAtEnd = query.value.time.arriveBy
+        load()
+    }
 
     fun setTime(time: TripTime) {
         query.value = query.value.copy(time = time)
-        load()
+        showFirst()
     }
 
     fun turnAround() {
         val turned = query.value.copy(from = query.value.to, to = query.value.from)
         query.value = turned
         shortcut.value = Shortcut(turned.from, turned.to)
-        load()
+        showFirst()
     }
 }
 
@@ -40,6 +60,7 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
     @Composable
     override fun Content() {
         val content by viewModel.content.collectAsState()
+        val refreshing by viewModel.refreshing.collectAsState()
         val query by viewModel.query.collectAsState()
         val favourite by viewModel.favourite.collectAsState()
 
@@ -62,7 +83,7 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
                 },
                 LightBarButton.LightIcon(
                     LightIcons.REFRESH,
-                    onClick = { viewModel.load() },
+                    onClick = { viewModel.refresh() },
                     contentDescription = texts.refresh,
                 ),
             ),
@@ -71,19 +92,22 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
                 Load.Busy -> Message(texts.findingTrips)
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.trips.isEmpty() -> Message(texts.noTrips)
-                is Load.Done -> ScrollList {
+                is Load.Done -> ScrollList(
+                    refreshing = refreshing,
+                    scrollState = rememberScrollState(if (viewModel.startAtEnd) Int.MAX_VALUE else 0),
+                ) {
                     if (query.time.at != null) {
                         Heading(query.time.label(LocalDate.now(DANISH_TIME)))
                     }
-                    state.value.earlier?.let { Row2(texts.earlier, null) { viewModel.load(it) } }
-                    state.value.trips.forEach { trip ->
+                    state.value.earlier?.let { Row2(texts.earlier, null) { viewModel.showEarlier(it) } }
+                    ByDay(state.value.trips, { it.departure.planned }) { trip ->
                         Row2(
                             main = "${trip.departure.label()} – ${trip.arrival.label()}",
                             detail = trip.summary(),
                             strikethrough = trip.cancelled,
                         ) { navigateTo({ TripScreen(it, trip) }) }
                     }
-                    state.value.later?.let { Row2(texts.later, null) { viewModel.load(it) } }
+                    state.value.later?.let { Row2(texts.later, null) { viewModel.showLater(it) } }
                 }
             }
         }

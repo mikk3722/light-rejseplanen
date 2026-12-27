@@ -67,6 +67,25 @@ class TransitousApiTest {
     }
 
     @Test
+    fun `shows trains that are overtaken, once each`() = runBlocking {
+        val query = TripQuery(Place("dk-rejseplanen_000008600611", "Ringsted St."), Place("", "København H"))
+        val trips = api(fixture("plan-overtaken.json")).trips(query).trips
+        assertEquals("true", requests.single().url.parameters["slowDirect"])
+        val shown = trips.take(4).map { "${it.departure.label()} ${it.legs.single().name}" }
+        assertEquals(listOf("09:13 RE 52214", "09:33 IC 116", "09:36 ICL 18", "09:54 IC 818"), shown)
+        assertEquals(trips.size, trips.map { it.rides.single().rideId }.toSet().size)
+    }
+
+    @Test
+    fun `leaves out trains going the opposite way`() = runBlocking {
+        val query = TripQuery(Place("dk-rejseplanen_000008600773", "Glumsø St."), Place("", "København H"))
+        val trips = api(fixture("plan-arrive.json")).trips(query).trips
+        assertEquals(setOf("Glumsø St."), trips.map { it.legs.first().from.name }.toSet())
+        assertEquals("RE 52210", trips.last().rides.single().name)
+        assertEquals(5, trips.size)
+    }
+
+    @Test
     fun `reads every stop of a train`() = runBlocking {
         val ride = api(fixture("trip.json")).ride("20261225_20:33_dk-rejseplanen_174131997")
         assertEquals("20261225_20:33_dk-rejseplanen_174131997", requests.single().url.parameters["tripId"])

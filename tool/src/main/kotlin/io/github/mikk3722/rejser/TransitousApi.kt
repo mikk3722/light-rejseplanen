@@ -46,6 +46,8 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
             put("fromPlace", query.from.id)
             put("toPlace", query.to.id)
             put("detailedLegs", "false")
+            // Also the direct trains that a faster one overtakes
+            put("slowDirect", "true")
             query.time.at?.let {
                 put("time", it.atZone(DANISH_TIME).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
             }
@@ -92,6 +94,6 @@ class TransitousApi(engine: HttpClientEngine = OkHttp.create()) : TravelSource {
 
     private companion object {
         const val BASE_URL = "https://api.transitous.org/api"
-        const val USER_AGENT = "Rejseplan/0.3.0 (https://github.com/mikk3722/light-rejseplanen)"
+        const val USER_AGENT = "Rejseplan/0.3.1 (https://github.com/mikk3722/light-rejseplanen)"
     }
 }
