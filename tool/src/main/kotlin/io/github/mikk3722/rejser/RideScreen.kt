@@ -1,18 +1,10 @@
 package io.github.mikk3722.rejser
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.ui.LightBarButton
@@ -59,21 +51,12 @@ class RideScreen(sealedActivity: SealedLightActivity, private val ref: RideRef) 
     @Composable
     private fun ColumnScope.Stops(ride: Ride, refreshing: Boolean) {
         val now = LocalDateTime.now(DANISH_TIME)
-        val scroll = rememberScrollState()
         // Start at the user's own stop, or else at the next one.
         val startAt = ride.stops.indexOfFirst { it.id == ref.boardAt }.takeIf { it >= 0 }
             ?: ride.stops.indexOfFirst { !it.isPassed(now) }
-        var startY by remember { mutableStateOf<Int?>(null) }
-        // Nothing is drawn until it is in place, or the list would be seen to jump.
-        var inPlace by remember { mutableStateOf(startAt < 0) }
-        LaunchedEffect(startY) {
-            startY?.let {
-                scroll.scrollTo(it)
-                inPlace = true
-            }
-        }
+        val start = rememberStart(startAt >= 0)
 
-        ScrollList(refreshing, scroll, Modifier.drawWithContent { if (inPlace) drawContent() }) {
+        ScrollList(refreshing, start.scroll, start.list) {
             Row2(ride.title(), ride.operator)
             ride.stops.forEachIndexed { index, stop ->
                 Row2(
@@ -87,9 +70,7 @@ class RideScreen(sealedActivity: SealedLightActivity, private val ref: RideRef) 
                     ),
                     strikethrough = stop.cancelled || ride.cancelled,
                     lighten = stop.isPassed(now),
-                    modifier = if (index != startAt) Modifier else Modifier.onGloballyPositioned {
-                        if (startY == null) startY = it.positionInParent().y.toInt()
-                    },
+                    modifier = if (index == startAt) start.row else Modifier,
                 )
             }
         }

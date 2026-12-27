@@ -4,6 +4,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SimpleLightScreen
@@ -11,6 +12,7 @@ import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class TripsViewModel(store: Store, private val source: TravelSource, first: TripQuery) :
     ShortcutViewModel<TripPage>(store, Shortcut(first.from, first.to)) {
@@ -20,7 +22,17 @@ class TripsViewModel(store: Store, private val source: TravelSource, first: Trip
     var startAtEnd = first.time.arriveBy
         private set
 
-    override suspend fun fetch(cursor: String?) = source.trips(query.value, cursor)
+    // Kept for the pages that continue from the first one
+    private var here: Position? = null
+
+    override suspend fun fetch(cursor: String?): TripPage {
+        val asked = query.value
+        if (asked.usesLocation && (cursor == null || here == null)) here = locator.locate()
+        return source.trips(asked.copy(from = asked.from.at(here), to = asked.to.at(here)), cursor)
+    }
+
+    private fun Place.at(position: Position?) =
+        if (isHere && position != null) copy(id = position.id, name = title) else this
 
     fun showEarlier(cursor: String) {
         startAtEnd = true
@@ -65,7 +77,7 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
         val favourite by viewModel.favourite.collectAsState()
 
         ToolPage(
-            title = favourite?.title ?: query.to.name,
+            title = favourite?.title ?: query.to.title,
             onBack = { goBack() },
             rightButton = starButton(
                 isFavourite = favourite != null,
@@ -89,30 +101,37 @@ class TripsScreen(sealedActivity: SealedLightActivity, private val first: TripQu
             ),
         ) {
             when (val state = content) {
-                Load.Busy -> Message(texts.findingTrips)
+                Load.Busy -> Message(if (query.usesLocation) texts.locating else texts.findingTrips)
                 is Load.Failed -> Message(state.message)
                 is Load.Done if state.value.trips.isEmpty() -> Message(texts.noTrips)
-                is Load.Done -> ScrollList(
-                    refreshing = refreshing,
-                    scrollState = rememberScrollState(if (viewModel.startAtEnd) Int.MAX_VALUE else 0),
-                ) {
-                    if (query.time.at != null) {
-                        Heading(query.time.label(LocalDate.now(DANISH_TIME)))
+                is Load.Done -> {
+                    // Those that have left are above, in reach but out of the way.
+                    val now = LocalDateTime.now(DANISH_TIME)
+                    val next = state.value.trips.firstOrNull { !it.hasLeft(now) }
+                        ?.takeIf { query.time.at == null && !viewModel.startAtEnd && it != state.value.trips.first() }
+                    val start = rememberStart(next != null)
+                    val atEnd = rememberScrollState(Int.MAX_VALUE)
+                    ScrollList(refreshing, if (viewModel.startAtEnd) atEnd else start.scroll, start.list) {
+                        if (query.time.at != null) Heading(query.time.label(LocalDate.now(DANISH_TIME)))
+                        state.value.earlier?.let { Row2(texts.earlier, null) { viewModel.showEarlier(it) } }
+                        ByDay(state.value.trips, { it.departure.planned }) { trip ->
+                            Row2(
+                                main = "${trip.departure.label()} – ${trip.arrival.label()}",
+                                detail = trip.summary(),
+                                strikethrough = trip.cancelled,
+                                lighten = trip.hasLeft(now),
+                                modifier = if (trip == next) start.row else Modifier,
+                            ) { navigateTo({ TripScreen(it, trip) }) }
+                        }
+                        state.value.later?.let { Row2(texts.later, null) { viewModel.showLater(it) } }
                     }
-                    state.value.earlier?.let { Row2(texts.earlier, null) { viewModel.showEarlier(it) } }
-                    ByDay(state.value.trips, { it.departure.planned }) { trip ->
-                        Row2(
-                            main = "${trip.departure.label()} – ${trip.arrival.label()}",
-                            detail = trip.summary(),
-                            strikethrough = trip.cancelled,
-                        ) { navigateTo({ TripScreen(it, trip) }) }
-                    }
-                    state.value.later?.let { Row2(texts.later, null) { viewModel.showLater(it) } }
                 }
             }
         }
     }
 }
+
+private val TripQuery.usesLocation: Boolean get() = from.isHere || to.isHere
 
 /** One trip, leg by leg. */
 class TripScreen(sealedActivity: SealedLightActivity, private val trip: Trip) :

@@ -22,6 +22,7 @@ fun formatDuration(minutes: Long): String =
 
 internal fun Trip.summary(): String = listOfNotNull(
     texts.cancelled.takeIf { cancelled },
+    texts.missedChange.takeIf { missesChange && !cancelled },
     formatDuration(durationMinutes),
     if (rides.isEmpty()) texts.walk else texts.changes(changes),
     rides.joinToString(", ") { it.name }.ifEmpty { null },

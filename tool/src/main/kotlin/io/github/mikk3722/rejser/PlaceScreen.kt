@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.thelightphone.sdk.LightScreen
 import com.thelightphone.sdk.LightViewModel
 import com.thelightphone.sdk.SealedLightActivity
+import com.thelightphone.sdk.SimpleLightScreen
+import com.thelightphone.sdk.rememberPermissionRequestLauncher
 import com.thelightphone.sdk.textentry.LightTextEditResult
 import com.thelightphone.sdk.ui.LightBarButton
 import com.thelightphone.sdk.ui.LightIcons
@@ -46,6 +48,26 @@ class PlaceViewModel(
         }
     }
 
+    /** Set when LightOS has been asked to let the user decide, so the answer is looked up on return. */
+    private var asked = false
+
+    fun pickLocation(ask: () -> Unit, done: () -> Unit) {
+        viewModelScope.launch {
+            if (locator.isAllowed()) {
+                done()
+            } else {
+                asked = true
+                ask()
+            }
+        }
+    }
+
+    override fun onScreenShow(screen: SimpleLightScreen<Place>) {
+        if (!asked) return
+        asked = false
+        viewModelScope.launch { if (locator.isAllowed()) screen.goBack(Place.MY_LOCATION) }
+    }
+
     fun pick(place: Place, done: () -> Unit) {
         viewModelScope.launch {
             store.addRecentPlace(place)
@@ -59,6 +81,7 @@ class PlaceScreen(
     sealedActivity: SealedLightActivity,
     private val title: String,
     private val stopsOnly: Boolean,
+    private val offerLocation: Boolean = false,
 ) : LightScreen<Place, PlaceViewModel>(sealedActivity) {
 
     override val viewModelClass: Class<PlaceViewModel> get() = PlaceViewModel::class.java
@@ -72,6 +95,8 @@ class PlaceScreen(
         title = prompt,
         text = viewModel.lastText,
         singleLine = true,
+        // Or every key changes after the first letter
+        autoCapitalize = false,
         submitIcon = LightIcons.SEARCH,
     ) { result -> if (result is LightTextEditResult.Submitted) viewModel.search(result.text) }
 
@@ -82,6 +107,7 @@ class PlaceScreen(
     @Composable
     private fun Page() {
         val results by viewModel.results.collectAsState()
+        val permission = rememberPermissionRequestLauncher(LOCATION_PERMISSION)
         val recent by viewModel.recent.collectAsState()
 
         ToolPage(
@@ -100,6 +126,11 @@ class PlaceScreen(
                 is Load.Done -> ScrollList { Places(state.value) }
                 null -> ScrollList {
                     Row2(prompt, null, onClick = ::openSearch)
+                    if (offerLocation) {
+                        Row2(texts.myLocation, null) {
+                            viewModel.pickLocation(ask = { permission?.launch() }) { goBack(Place.MY_LOCATION) }
+                        }
+                    }
                     Places(recent)
                 }
             }

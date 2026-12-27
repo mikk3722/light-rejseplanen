@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -22,7 +23,16 @@ class TransitousApiTest {
     private fun api(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
         TransitousApi(MockEngine { requests += it; respond(body, status) })
 
+    /** Answers each path with its own fixture. */
+    private fun api(fixtures: Map<String, String>) = TransitousApi(
+        MockEngine { request ->
+            requests += request
+            respond(fixture(fixtures.getValue(request.url.encodedPath.substringAfterLast('/'))))
+        },
+    )
+
     private val roskilde = Place("dk-rejseplanen_000008600617", "Roskilde St.")
+    private val morning = TripTime(LocalDateTime.of(2026, 12, 27, 9, 0))
     private val address = Place("55.6907,12.553", "Nørrebrogade 200", isStop = false)
 
     @Test
@@ -68,7 +78,7 @@ class TransitousApiTest {
 
     @Test
     fun `shows trains that are overtaken, once each`() = runBlocking {
-        val query = TripQuery(Place("dk-rejseplanen_000008600611", "Ringsted St."), Place("", "København H"))
+        val query = TripQuery(Place("dk-rejseplanen_000008600611", "Ringsted St."), Place("", "København H"), morning)
         val trips = api(fixture("plan-overtaken.json")).trips(query).trips
         assertEquals("true", requests.single().url.parameters["slowDirect"])
         val shown = trips.take(4).map { "${it.departure.label()} ${it.legs.single().name}" }
@@ -78,7 +88,7 @@ class TransitousApiTest {
 
     @Test
     fun `leaves out trains going the opposite way`() = runBlocking {
-        val query = TripQuery(Place("dk-rejseplanen_000008600773", "Glumsø St."), Place("", "København H"))
+        val query = TripQuery(Place("dk-rejseplanen_000008600773", "Glumsø St."), Place("", "København H"), morning)
         val trips = api(fixture("plan-arrive.json")).trips(query).trips
         assertEquals(setOf("Glumsø St."), trips.map { it.legs.first().from.name }.toSet())
         assertEquals("RE 52210", trips.last().rides.single().name)
@@ -87,8 +97,9 @@ class TransitousApiTest {
 
     @Test
     fun `reads every stop of a train`() = runBlocking {
-        val ride = api(fixture("trip.json")).ride("20261225_20:33_dk-rejseplanen_174131997")
-        assertEquals("20261225_20:33_dk-rejseplanen_174131997", requests.single().url.parameters["tripId"])
+        val ride = api(mapOf("trip" to "trip.json", "plan" to "plan.json"))
+            .ride("20261225_20:33_dk-rejseplanen_174131997")
+        assertEquals("20261225_20:33_dk-rejseplanen_174131997", requests.first().url.parameters["tripId"])
         assertEquals("Mod Østerport St.", ride.title())
         assertEquals("DSB", ride.operator)
         assertEquals(18, ride.stops.size)
@@ -103,13 +114,58 @@ class TransitousApiTest {
     }
 
     @Test
+    fun `leaves out stations the train passes`() = runBlocking {
+        val ride = api(mapOf("trip" to "trip-passing.json", "plan" to "plan-timetable.json"))
+            .ride("20261227_17:08_dk-rejseplanen_174134396")
+        assertEquals(
+            listOf("København H", "København Syd St.", "Ringsted St.", "Næstved St.", "Lundby St.", "Vordingborg St."),
+            ride.stops.map { it.name },
+        )
+        assertEquals("OFF", requests.last().url.parameters["realtimeMode"])
+    }
+
+    @Test
+    fun `plans with the timetable, and looks back for late trips`() = runBlocking {
+        val api = api(mapOf("plan" to "plan.json", "stoptimes" to "stoptimes.json"))
+        api.trips(TripQuery(roskilde, address, morning))
+        assertEquals("2026-12-27T09:00:00+01:00", requests.single().url.parameters["time"])
+        requests.clear()
+        api.trips(TripQuery(roskilde, address))
+        val asked = LocalDateTime.parse(requests.first().url.parameters["time"]!!.take(16))
+        assertTrue(asked < LocalDateTime.now(DANISH_TIME).minusMinutes(19))
+        // Everything in the fixture has left, so it goes on to the next page.
+        assertEquals("LATER|1798228740", requests.last().url.parameters["pageCursor"])
+        api.departures(roskilde)
+        assertTrue(requests.all { it.url.parameters["realtimeMode"] == "REALTIME_ANNOTATION_ONLY" })
+    }
+
+    @Test
+    fun `tells when a change may be missed`() = runBlocking {
+        val trip = api(fixture("plan.json")).trips(TripQuery(roskilde, address, morning)).trips.first()
+        assertEquals(false, trip.missesChange)
+        val first = trip.legs.first()
+        val late = first.copy(to = first.to.copy(time = first.to.time.copy(live = first.to.time.planned.plusMinutes(30))))
+        val missed = Trip(listOf(late) + trip.legs.drop(1))
+        assertTrue(missed.summary().startsWith("Skiftet nås måske ikke"))
+    }
+
+    @Test
+    fun `my location is named in the chosen language and sent as a position`() {
+        val home = Shortcut(Place.MY_LOCATION, roskilde)
+        assertEquals("fra Min placering", home.detail)
+        val saved = Json.encodeToString(Shortcut.serializer(), home)
+        assertEquals(home, Json.decodeFromString(Shortcut.serializer(), saved))
+        assertEquals("55.4385,11.7865", Position(55.43849, 11.78651).id)
+    }
+
+    @Test
     fun `follows the chosen language`() = runBlocking {
         try {
             language = Language.ENGLISH
             val places = api(fixture("geocode.json")).searchPlaces("roskilde", stopsOnly = true)
             assertEquals("en", requests.single().url.parameters["language"])
             assertEquals("Train, Bus · Roskilde Kommune", places.first().description)
-            val trip = api(fixture("plan.json")).trips(TripQuery(roskilde, address)).trips.first()
+            val trip = api(fixture("plan.json")).trips(TripQuery(roskilde, address, morning)).trips.first()
             assertEquals("46 min · 1 change · RE 2558, M3", trip.summary())
             val time = TripTime(LocalDateTime.of(2026, 12, 28, 8, 0), arriveBy = true)
             assertEquals("Arrive Mon 28 Dec 08:00", time.label(LocalDate.of(2026, 12, 25)))

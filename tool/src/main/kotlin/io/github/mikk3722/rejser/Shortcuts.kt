@@ -7,13 +7,13 @@ private const val MAX_RECENT = 5
 /** One tap on the front page: a trip, or the departures from [from] when there is no [to]. */
 @Serializable
 data class Shortcut(val from: Place, val to: Place? = null, val label: String? = null) {
-    val title: String get() = label ?: (to ?: from).name
+    val title: String get() = label ?: (to ?: from).title
 
     val detail: String
         get() = when {
-            to == null -> if (label == null) texts.departures else texts.departuresFrom(from.name)
-            label == null -> texts.from(from.name)
-            else -> "${from.name} – ${to.name}"
+            to == null -> if (label == null) texts.departures else texts.departuresFrom(from.title)
+            label == null -> texts.from(from.title)
+            else -> "${from.title} – ${to.title}"
         }
 
     /** An empty name, or the one it would have anyway, takes the label away. */

@@ -32,7 +32,7 @@ class NewTripScreen(sealedActivity: SealedLightActivity) :
     override fun createViewModel() = NewTripViewModel()
 
     // Choosing where from goes straight on to where to, the first time.
-    private fun pickFrom() = navigateTo({ PlaceScreen(it, texts.from, stopsOnly = false) }) { place ->
+    private fun pickFrom() = navigateTo({ PlaceScreen(it, texts.from, stopsOnly = false, offerLocation = true) }) { place ->
         viewModel.setFrom(place)
         if (viewModel.trip.value.to == null) pickTo()
     }
@@ -54,8 +54,8 @@ class NewTripScreen(sealedActivity: SealedLightActivity) :
             ),
         ) {
             ScrollList {
-                Row2(trip.from?.name ?: texts.pickPlace, texts.from, onClick = ::pickFrom)
-                Row2(trip.to?.name ?: texts.pickPlace, texts.to, onClick = ::pickTo)
+                Row2(trip.from?.title ?: texts.pickPlace, texts.from, onClick = ::pickFrom)
+                Row2(trip.to?.title ?: texts.pickPlace, texts.to, onClick = ::pickTo)
                 Row2(trip.time.label(LocalDate.now(DANISH_TIME)), texts.time) {
                     navigateTo({ TimeScreen(it, trip.time) }, viewModel::setTime)
                 }

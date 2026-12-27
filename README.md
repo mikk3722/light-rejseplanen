@@ -10,6 +10,7 @@ Et uofficielt tool til Light Phone III, der finder rejser og afgange i Danmark.
 - Søg en rejse mellem stop eller adresser, nu eller med valgt dato og tid for afgang eller ankomst
 - Se forsinkelser, spor og aflysninger, når de er meldt ind
 - Tryk på stjernen for at gøre en rejse eller et stop til favorit, og giv den dit eget navn, f.eks. "Arbejde"
+- Søg fra din placering, hvis du giver lov
 - Vend rejsen med ét tryk
 - Se afgange fra et stop
 - Tryk på et tog, en metro eller en bus og se alle stop med tider, spor og forsinkelser
@@ -37,5 +38,6 @@ Selve toolet ligger i `tool/`. Resten er [light-sdk](https://github.com/lightpho
 
 ## Privatliv
 
-Søgninger sendes til Transitous. Favoritter og seneste steder bliver på telefonen.
+Søgninger sendes til Transitous, også din placering, når du vælger "Min placering".
+Favoritter og seneste steder bliver på telefonen.
 Se [PRIVACY.md](PRIVACY.md).

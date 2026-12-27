@@ -22,10 +22,22 @@ data class Place(
     val detail: String? = null,
     val kinds: List<PlaceKind> = emptyList(),
 ) {
+    val isHere: Boolean get() = id == HERE
+
+    /** The name to show. "My location" follows the language. */
+    val title: String get() = if (isHere) texts.myLocation else name
+
     /** "Tog, Bus · Roskilde Kommune" */
     val description: String
         get() = listOfNotNull(kinds.joinToString(", ", transform = texts::kind).ifEmpty { null }, detail)
             .joinToString(" · ")
+
+    companion object {
+        private const val HERE = "here"
+
+        /** Wherever the phone is when a trip is looked up, so it can be part of a favourite. */
+        val MY_LOCATION = Place(HERE, name = "", isStop = false)
+    }
 }
 
 /** What a place is, or what stops there. */
@@ -64,6 +76,23 @@ data class Trip(val legs: List<Leg>) {
     val rides: List<Leg> get() = legs.filterNot { it.isWalk }
     val changes: Int get() = (rides.size - 1).coerceAtLeast(0)
     val cancelled: Boolean get() = legs.any { it.cancelled }
+
+    /** True when a ride runs so late that the next one leaves without you. */
+    val missesChange: Boolean
+        get() {
+            var ready: LocalDateTime? = null
+            legs.forEach { leg ->
+                if (leg.isWalk) {
+                    ready = ready?.plus(Duration.between(leg.from.time.planned, leg.to.time.planned))
+                } else {
+                    if (ready?.isAfter(leg.from.time.actual) == true) return true
+                    ready = leg.to.time.actual
+                }
+            }
+            return false
+        }
+
+    fun hasLeft(now: LocalDateTime): Boolean = departure.actual.isBefore(now.withSecond(0).withNano(0))
 }
 
 data class TripPage(val trips: List<Trip>, val earlier: String?, val later: String?)
@@ -231,14 +260,14 @@ private fun LegDto.toLeg(query: TripQuery) = Leg(
     direction = headsign?.ifEmpty { null },
     from = Call(from.nameIn(query), stopTime(scheduledStartTime, startTime, realTime), from.track, from.stopId),
     to = Call(to.nameIn(query), stopTime(scheduledEndTime, endTime, realTime), to.track, to.stopId),
-    cancelled = cancelled,
+    cancelled = cancelled || from.cancelled || to.cancelled,
     rideId = tripId,
 )
 
 /** Transitous names the ends of the trip START and END when they aren't stops. */
 private fun PlaceDto.nameIn(query: TripQuery): String = when (name) {
-    "START" -> query.from.name
-    "END" -> query.to.name
+    "START" -> query.from.title
+    "END" -> query.to.title
     else -> name
 }
 
@@ -258,13 +287,21 @@ internal fun StopTimesDto.toDepartures(): List<Departure> = stopTimes.mapNotNull
     )
 }.sortedBy { it.time.actual }
 
-/** The answer is an itinerary with the whole ride as its only leg. */
-internal fun ItineraryDto.toRide(): Ride? {
-    val leg = legs.firstOrNull() ?: return null
+internal val LegDto.stops: List<PlaceDto> get() = listOf(from) + intermediateStops + to
+
+private val TRAINS = setOf("HIGHSPEED_RAIL", "LONG_DISTANCE", "REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "SUBURBAN")
+
+/** Live data also lists the stations a train passes. They look like stops without any time to get on. */
+internal val LegDto.mayListPassedStations: Boolean
+    get() = mode in TRAINS && intermediateStops.any { it.scheduledArrival == it.scheduledDeparture }
+
+/** [stopIds] are the stops in the timetable, or null when they aren't known. */
+internal fun LegDto.toRide(stopIds: Set<String?>?): Ride {
+    val leg = this
     return Ride(
         direction = leg.headsign?.ifEmpty { null },
         operator = leg.agencyName?.ifEmpty { null },
-        stops = (listOf(leg.from) + leg.intermediateStops + leg.to).mapNotNull { it.toRideStop() },
+        stops = leg.stops.filter { stopIds == null || it.stopId in stopIds }.mapNotNull { it.toRideStop() },
         cancelled = leg.cancelled,
     )
 }

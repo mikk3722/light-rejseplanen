@@ -54,6 +54,8 @@ interface Texts {
     val searchPlace: String
     val searching: String
     val noPlaces: String
+    val myLocation: String
+    val locating: String
     fun kind(kind: PlaceKind): String
 
     // Trips
@@ -67,6 +69,7 @@ interface Texts {
     val arrived: String
     val walk: String
     val change: String
+    val missedChange: String
     fun changes(count: Int): String
     fun duration(hours: Long, minutes: Long): String
     fun walkTo(place: String): String
@@ -111,6 +114,8 @@ interface Texts {
     val gone: String
     val tooMany: String
     val noRide: String
+    val locationNotAllowed: String
+    val locationNotFound: String
     fun serviceError(status: Int): String
 }
 
@@ -148,6 +153,8 @@ private object Danish : Texts {
     override val searchPlace = "Søg stop eller adresse"
     override val searching = "Søger…"
     override val noPlaces = "Ingen steder fundet."
+    override val myLocation = "Min placering"
+    override val locating = "Finder din placering og rejser…"
     override fun kind(kind: PlaceKind) = when (kind) {
         PlaceKind.ADDRESS -> "Adresse eller sted"
         PlaceKind.TRAIN -> "Tog"
@@ -168,6 +175,7 @@ private object Danish : Texts {
     override val arrived = "Fremme"
     override val walk = "Gang"
     override val change = "Skift"
+    override val missedChange = "Skiftet nås måske ikke"
     override fun changes(count: Int) = if (count == 0) "Direkte" else "$count skift"
     override fun duration(hours: Long, minutes: Long) = if (hours == 0L) "$minutes min" else "$hours t $minutes min"
     override fun walkTo(place: String) = "Gå til $place"
@@ -202,13 +210,15 @@ private object Danish : Texts {
     override val mapDetail = "© OpenStreetMap-bidragydere"
     override val privacyTitle = "Privatliv"
     override val privacyDetail =
-        "Dine søgninger sendes til Transitous. Favoritter og seneste steder bliver på telefonen."
+        "Dine søgninger sendes til Transitous, også din placering, når du vælger den. Favoritter bliver på telefonen."
 
     override val offline = "Ingen forbindelse. Tjek nettet og prøv igen."
     override val unreadable = "Svaret kunne ikke læses."
     override val gone = "Det findes ikke længere. Søg igen."
     override val tooMany = "For mange søgninger lige nu. Vent lidt og prøv igen."
     override val noRide = "Der er ingen oplysninger om denne tur."
+    override val locationNotAllowed = "Appen må ikke bruge din placering. Tryk på Min placering under Ny rejse for at give lov."
+    override val locationNotFound = "Din placering kunne ikke findes. Prøv igen udenfor."
     override fun serviceError(status: Int) = "Tjenesten svarede med en fejl ($status)."
 }
 
@@ -246,6 +256,8 @@ private object English : Texts {
     override val searchPlace = "Search stop or address"
     override val searching = "Searching…"
     override val noPlaces = "No places found."
+    override val myLocation = "My location"
+    override val locating = "Finding your location and trips…"
     override fun kind(kind: PlaceKind) = when (kind) {
         PlaceKind.ADDRESS -> "Address or place"
         PlaceKind.TRAIN -> "Train"
@@ -266,6 +278,7 @@ private object English : Texts {
     override val arrived = "You have arrived"
     override val walk = "Walk"
     override val change = "Change"
+    override val missedChange = "You may miss the change"
     override fun changes(count: Int) = when (count) {
         0 -> "Direct"
         1 -> "1 change"
@@ -304,12 +317,14 @@ private object English : Texts {
     override val mapDetail = "© OpenStreetMap contributors"
     override val privacyTitle = "Privacy"
     override val privacyDetail =
-        "Your searches are sent to Transitous. Favourites and recent places stay on the phone."
+        "Your searches are sent to Transitous, and your location when you choose it. Favourites stay on the phone."
 
     override val offline = "No connection. Check it and try again."
     override val unreadable = "The answer could not be read."
     override val gone = "It no longer exists. Search again."
     override val tooMany = "Too many searches right now. Wait a little and try again."
     override val noRide = "There is no information about this ride."
+    override val locationNotAllowed = "The tool may not use your location. Tap My location under New trip to allow it."
+    override val locationNotFound = "Your location could not be found. Try again outside."
     override fun serviceError(status: Int) = "The service answered with an error ($status)."
 }
